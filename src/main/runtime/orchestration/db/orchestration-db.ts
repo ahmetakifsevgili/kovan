@@ -8,6 +8,7 @@ import type { MailHandBack } from './messages/helper-mailbox-hand-back'
 import { hardenOrchestrationDatabaseFiles } from './database-file-permissions'
 import { setAsideUnusableOrchestrationDb } from './orchestration-db-file'
 import { backfillFederatedStubHomeRuns } from './federation/federated-stub-home-run-backfill'
+import { installVerificationGate } from '../verification-gate/store'
 import { migratePairedServerAccessFromAllowances } from './federation/paired-server-access-migration'
 import type { OrchestrationDbMethods } from './orchestration-db-methods'
 import {
@@ -137,6 +138,7 @@ class OrchestrationDbCore {
     // Read before migrate, which drops the capture triggers it may need to rebuild around.
     const removedWorkCaptureWasIntact = isRemovedWorkCaptureIntact(this.db)
     migrate.call(this as unknown as OrchestrationDb)
+    installVerificationGate(this.db)
     migratePairedServerAccessFromAllowances(this.db)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: attached schema methods are installed before any DB instance is constructed.
     installWorkerDockSchema.call(this as unknown as OrchestrationDb)

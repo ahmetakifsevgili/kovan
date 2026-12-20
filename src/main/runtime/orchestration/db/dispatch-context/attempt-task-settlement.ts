@@ -7,6 +7,7 @@ import {
   transitionLifecycleWithDb
 } from '../lifecycle-transition'
 import { currentRemoteAttempt, remoteHoldOnTask } from '../remote-owned/remote-placements'
+import { verificationRequired } from '../../verification-gate/completion'
 
 /**
  * The Task half of settlement, shared by every attempt wherever it ran: the Task takes the
@@ -130,6 +131,12 @@ function settleRemoteAttemptResultInTransaction(
       action: 'rejected',
       code: 'stale_dispatch',
       reason: `Dispatch ${params.dispatchId} is not the current dispatch for task ${params.taskId}.`
+    }
+  }
+  if (params.outcome === 'succeeded') {
+    const refusal = verificationRequired(db.db, task.id, params.dispatchId)
+    if (refusal) {
+      return { action: 'rejected', ...refusal }
     }
   }
   const conflictingWorker = findConflictingActiveAttempt(db, params.taskId, params.dispatchId)

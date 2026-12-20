@@ -793,6 +793,7 @@ import {
   OrcaAccountSignInWaitParams,
   OrcaAccountUnsubscribeParams
 } from './orca-account-params'
+import { VerifyParams } from './orchestration/done-criteria-params'
 import { ApprovalAnswerParams } from './orchestration/orchestration-approval-answer-params'
 import {
   FederationDispatchParams,
@@ -2314,6 +2315,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'orchestration.sessionWorkers': SessionWorkersParams,
   'orchestration.taskCreate': TaskCreateParams,
   'orchestration.taskList': TaskListParams,
+  'orchestration.verify': VerifyParams,
   'orchestration.workerAbandon': WorkerDispatchParams,
   'orchestration.workerApprovalsSubscribe': WorkerApprovalsSubscribeParams,
   'orchestration.workerApprovalsUnsubscribe': WorkerApprovalsUnsubscribeParams,

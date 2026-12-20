@@ -5,6 +5,7 @@ import { workerDockSourcesFor } from './worker-dock-source-presence'
 import { OrchestrationError } from '../orchestration-error'
 import type { OrchestrationDb } from './orchestration-db'
 import { notifyPeerMailQueued } from '../federation/peer-mail/peer-mail-waiters'
+import { assertTaskVerification } from '../verification-gate/completion'
 
 /** Callers own transactions so lifecycle projections and mailbox effects commit atomically together. */
 export type LifecycleEntity = 'task' | 'dispatch' | 'worker'
@@ -170,6 +171,9 @@ export function transitionLifecycleWithDb(
       `${params.entity} ${params.id} cannot transition from ${current.state} to ${params.to}.`,
       { entity: params.entity, id: params.id, state: current.state, to: params.to }
     )
+  }
+  if (params.entity === 'task' && params.to === 'completed' && current.state !== 'completed') {
+    assertTaskVerification(db, params.id)
   }
 
   const projection = Object.entries(params.projection ?? {})

@@ -6,6 +6,8 @@ import type { TaskRuntimeLineageRow } from '../run-list-page'
 import type { OrchestrationDb } from '../orchestration-db'
 import { transitionLifecycleWithDb } from '../lifecycle-transition'
 import { selectColumns, TASK_COLUMNS } from '../row-column-lists'
+import { runLifecycleWriteTransaction } from '../lifecycle-write-transaction-runner'
+import { writeTaskCriteria } from '../../verification-gate/store'
 import {
   countTasksByStatus,
   countTasksWithStatus,
@@ -18,6 +20,7 @@ export function createTask(
     /** Set only for a Task placed on a paired server: one ID for it here and there, from the start's retry key. */
     id?: string
     spec: string
+    doneCriteria?: string[]
     taskTitle?: string
     displayName?: string
     deps?: string[]
@@ -53,9 +56,10 @@ export function createTask(
     taskTitle: task.taskTitle,
     displayName: task.displayName
   })
-  this.db
-    .prepare(
-      `INSERT INTO tasks (
+  const insert = () =>
+    this.db
+      .prepare(
+        `INSERT INTO tasks (
          id, run_id, parent_id, created_by_terminal_handle, created_by_pane_key,
          created_by_process_incarnation, created_by_run_generation,
          task_title, display_name, spec, status, deps
@@ -71,22 +75,31 @@ export function createTask(
          ) THEN 'pending' ELSE 'ready' END,
          ?
        )`
-    )
-    .run(
-      id,
-      runId,
-      task.parentId ?? null,
-      task.createdByTerminalHandle ?? null,
-      task.createdByPaneKey ?? null,
-      task.createdByProcessIncarnation ?? null,
-      task.createdByRunGeneration ?? null,
-      display.taskTitle || null,
-      display.displayName || null,
-      task.spec,
-      depsJson,
-      runId,
-      depsJson
-    )
+      )
+      .run(
+        id,
+        runId,
+        task.parentId ?? null,
+        task.createdByTerminalHandle ?? null,
+        task.createdByPaneKey ?? null,
+        task.createdByProcessIncarnation ?? null,
+        task.createdByRunGeneration ?? null,
+        display.taskTitle || null,
+        display.displayName || null,
+        task.spec,
+        depsJson,
+        runId,
+        depsJson
+      )
+  if (task.doneCriteria === undefined) {
+    insert()
+  } else {
+    const criteria = task.doneCriteria
+    runLifecycleWriteTransaction(this.db, 'create_verified_task', () => {
+      insert()
+      writeTaskCriteria(this.db, id, criteria)
+    })
+  }
   return this.db.prepare(`SELECT ${TASK_COLUMN_LIST} FROM tasks WHERE id = ?`).get(id) as TaskRow
 }
 

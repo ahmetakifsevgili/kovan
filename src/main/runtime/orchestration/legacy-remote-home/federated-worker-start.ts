@@ -10,6 +10,7 @@ import {
 } from '../../../../shared/orchestration/orchestration-runtime-capabilities'
 import { orchestrationMigrationData } from '../../../../shared/orchestration/orchestration-rpc-contract'
 import { OrchestrationError } from '../orchestration-error'
+import { readTaskCriteria } from '../verification-gate/store'
 import {
   assertWorkerLaunchPreferencesCreateTerminal,
   joinWorkerStartWarnings,
@@ -44,6 +45,12 @@ import {
 
 export async function startFederatedWorker(args: FederatedWorkerStartRequest): Promise<unknown> {
   const { params, runtime, db, task, orchestrationMutation } = args
+  if (params.doneCriteria || (task && readTaskCriteria(db.db, task.id))) {
+    throw new OrchestrationError(
+      'invalid_argument',
+      'Done criteria are unavailable with worker-start --on.'
+    )
+  }
   const recordStart = await prepareWorkerStartCard(runtime, args.callerSession)
   if (!isWorkerStartTimeoutWithinTimerLimit(params.timeoutMs)) {
     throw new OrchestrationError(

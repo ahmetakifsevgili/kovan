@@ -1,4 +1,5 @@
 import type { WorkerSelection } from '../../../../../shared/orchestration/workers/worker-settings'
+import { verificationPreamble } from '../../verification-gate/preamble'
 import type { OrchestrationCliCommand } from './orchestration-cli-command'
 import {
   AGENT_MAIL_ANSWER_RULE,
@@ -10,6 +11,7 @@ import { ORCA_SESSION_ADDRESS_PREFIX } from '../../../../../shared/agent-session
 import { windowsSandboxCliEscalationRule } from '../../../../../shared/cli/windows-sandbox-cli-escalation'
 
 export type PreambleParams = {
+  doneCriteria?: string[]
   configured?: WorkerSelection
   taskId: string
   // Dispatch ids fence completion authority across retries of one Task.
@@ -81,11 +83,15 @@ function windowsSandboxLine(
 }
 
 // Antigravity tries commands sandboxed first "unless mentioned otherwise"; stating the bypass up front avoids a failing turn per call.
-function antigravitySandboxLine(cli: string, runsInAntigravity: boolean | undefined): string {
+function antigravitySandboxLine(
+  cli: string,
+  runsInAntigravity: boolean | undefined,
+  verifies: boolean
+): string {
   if (!runsInAntigravity) {
     return ''
   }
-  return `Run only these \`${cli} orchestration\` commands (\`check\`, \`ask\`, \`send\`, \`task-update\`, \`reply\`)
+  return `Run only these \`${cli} orchestration\` commands (\`check\`, \`ask\`, \`send\`, \`task-update\`, \`reply\`${verifies ? ', `verify`' : ''})
 with the terminal sandbox bypassed (\`BypassSandbox: true\`); Antigravity's sandbox blocks Orca runtime access.
 
 `
@@ -145,7 +151,7 @@ Terminals you open with \`${cli} terminal create\` or \`split\` close with this 
 
 === CLI COMMANDS ===
 
-${antigravitySandboxLine(cli, params.runsInAntigravity)}\`\`\`sh
+${antigravitySandboxLine(cli, params.runsInAntigravity, Boolean(params.doneCriteria))}\`\`\`sh
 ${checkLines({ chat, unreadMail: params.unreadMail, cli, workerHandle: params.workerHandle })}  # ${AGENT_MAIL_QUOTING_RULE}
   # Ask the coordinator, then end your turn; Orca wakes you with the answer.
   # Never use a local question prompt such as AskUserQuestion; the
@@ -181,7 +187,7 @@ ${postDoneInstructions}`
   return `${header}${drift}${subDispatch}
 
 === TASK ===
-${params.taskSpec}`
+${params.taskSpec}${verificationPreamble(cli, params.dispatchId, params.doneCriteria)}`
 }
 
 export type DispatchPreambleSendOptions = Pick<

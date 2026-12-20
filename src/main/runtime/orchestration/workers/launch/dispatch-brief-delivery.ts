@@ -8,6 +8,7 @@ import type { RpcContext } from '../../../rpc/core'
 import { orcaSessionIdOrHandle } from '../../addressing/orchestration-party'
 import { parseDispatchBriefContext } from '../../db/dispatch-context/dispatch-brief'
 import type { OrchestrationDb } from '../../db/orchestration-db'
+import { readTaskCriteria } from '../../verification-gate/store'
 import type { DispatchContextRow, TaskRow } from '../../db/orchestration-records'
 import { isEquivalentPaneKey } from '../../db/pane-key-match'
 import { OrchestrationError } from '../../orchestration-error'
@@ -109,6 +110,7 @@ export function buildStoredDispatchBriefPreamble(args: {
     taskId: task.id,
     dispatchId: dispatch.id,
     taskSpec,
+    doneCriteria: readTaskCriteria(db.db, task.id),
     coordinatorHandle,
     coordinatedFrom: db.getPeerRun(dispatch.run_id)?.home_label,
     workerHandle,

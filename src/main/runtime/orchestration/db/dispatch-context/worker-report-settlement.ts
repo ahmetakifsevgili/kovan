@@ -10,6 +10,7 @@ import {
 } from './attempt-task-settlement'
 import { transitionLifecycleWithDb } from '../lifecycle-transition'
 import { runLifecycleWriteTransaction } from '../lifecycle-write-transaction-runner'
+import { verificationRequired } from '../../verification-gate/completion'
 import {
   isWorkerStateIn,
   reportCorrectsUnobservedPrompt,
@@ -149,6 +150,12 @@ export function settleWorkerReportInTransaction(
       action: 'rejected',
       code: 'stale_dispatch',
       reason: `Dispatch ${params.dispatchId} is not the current dispatch for task ${params.taskId}.`
+    }
+  }
+  if (params.outcome === 'succeeded') {
+    const refusal = verificationRequired(this.db, task.id, dispatch.id)
+    if (refusal) {
+      return { action: 'rejected', ...refusal }
     }
   }
   const siblingDispatchIds = this.db

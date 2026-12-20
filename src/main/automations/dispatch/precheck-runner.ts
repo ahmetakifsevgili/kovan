@@ -1,6 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process'
-import { windowsSystem32Binary } from '@orca/process-host/windows-system-binary'
-import { childProcessHasExited } from '@orca/process-host/process-tree-termination'
+import { spawn } from 'node:child_process'
 import { createPosixGroupTermination } from '@orca/process-host/posix-group-termination'
 import { createOutputSink } from '@orca/process-host/bounded-output-sink'
 import type { ClientChannel } from 'ssh2'
@@ -9,9 +7,9 @@ import type { AutomationPrecheckResult } from '../../../shared/automations/histo
 import { MAX_AUTOMATION_PRECHECK_OUTPUT_CHARS } from '../../../shared/automations/launch/automation-precheck'
 import { getSshConnectionManager } from '../../ssh/targets/ssh-target-registry'
 import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { admitSelfInitiatedTreeKill } from '../../pty/process-retirement/own-chromium-tree-kill-guard'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { sliceTailAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
+import { killWindowsPrecheckProcessTree } from './precheck-process-tree-kill'
 import { resolveHookCommand } from '../../workspace-hooks/windows-hook-command'
 import {
   decodeShellOutputTail,
@@ -101,43 +99,16 @@ export function failedPrecheckResult(
   })
 }
 
-export function killWindowsPrecheckProcessTree(child: ChildProcess): void {
-  const pid = child.pid
-  // An exited root's pid may be reused before close; only the handle kill is safe then.
-  if (
-    !pid ||
-    childProcessHasExited(child) ||
-    !admitSelfInitiatedTreeKill({
-      pid,
-      site: 'automation-precheck-timeout',
-      scope: 'win-taskkill-tree'
-    })
-  ) {
-    child.kill()
-    return
-  }
-  try {
-    // Shell prechecks can leave descendants running after the root exits.
-    const killer = spawn(windowsSystem32Binary('taskkill.exe'), ['/pid', String(pid), '/t', '/f'], {
-      stdio: 'ignore',
-      windowsHide: true
-    })
-    killer.on('error', () => child.kill())
-    killer.unref()
-  } catch {
-    child.kill()
-  }
-}
-
 async function runLocalPrecheck(
   precheck: AutomationPrecheck,
-  target: Extract<AutomationPrecheckExecutionTarget, { type: 'local' }>
+  target: Extract<AutomationPrecheckExecutionTarget, { type: 'local' }>,
+  signal?: AbortSignal
 ): Promise<AutomationPrecheckResult> {
   const startedAt = Date.now()
   try {
     const runner = await resolveHookCommand(precheck.command, { failFast: false })
     try {
-      return await spawnLocalPrecheck(precheck, target, runner.command, startedAt)
+      return await spawnLocalPrecheck(precheck, target, runner.command, startedAt, signal)
     } finally {
       await runner.cleanup?.()
     }
@@ -150,7 +121,8 @@ function spawnLocalPrecheck(
   precheck: AutomationPrecheck,
   target: Extract<AutomationPrecheckExecutionTarget, { type: 'local' }>,
   command: string,
-  startedAt: number
+  startedAt: number,
+  signal?: AbortSignal
 ): Promise<AutomationPrecheckResult> {
   const timeoutMs = precheck.timeoutSeconds * 1000
   return new Promise((resolve) => {
@@ -177,6 +149,7 @@ function spawnLocalPrecheck(
         clearTimeout(timeout)
         timeout = null
       }
+      signal?.removeEventListener('abort', onAbort)
       resolve(
         createPrecheckResult({
           precheck,
@@ -196,20 +169,31 @@ function spawnLocalPrecheck(
     const settleTimedOut = (): void => {
       child.stdout?.destroy()
       child.stderr?.destroy()
-      settle(null, timeoutError)
+      settle(null, signal?.aborted ? errorMessage(signal.reason) : timeoutError)
     }
     const posixGroup =
       process.platform === 'win32' ? null : createPosixGroupTermination(child, () => undefined)
 
-    timeout = setTimeout(() => {
-      timedOut = true
+    const stop = (): void => {
       if (posixGroup) {
         void posixGroup.stop().then(settleTimedOut)
         return
       }
       killWindowsPrecheckProcessTree(child)
       settleTimedOut()
+    }
+    function onAbort(): void {
+      stop()
+    }
+    timeout = setTimeout(() => {
+      timedOut = true
+      stop()
     }, timeoutMs)
+    if (signal?.aborted) {
+      onAbort()
+    } else {
+      signal?.addEventListener('abort', onAbort, { once: true })
+    }
 
     child.stdout?.on('data', stdout.write)
     child.stderr?.on('data', stderr.write)
@@ -323,5 +307,5 @@ export async function runAutomationPrecheck(args: {
   if (args.target.type === 'ssh') {
     return await runSshPrecheck(args.precheck, args.target, args.signal)
   }
-  return await runLocalPrecheck(args.precheck, args.target)
+  return await runLocalPrecheck(args.precheck, args.target, args.signal)
 }

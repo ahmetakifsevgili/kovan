@@ -55,6 +55,7 @@ export type LifecycleReconciliationResult =
 export type LifecycleRejectionCode =
   | 'sender_not_assignee'
   | 'invalid_payload'
+  | 'verification_required'
   | 'missing_task_id'
   | 'missing_dispatch_id'
   | 'invalid_outcome'

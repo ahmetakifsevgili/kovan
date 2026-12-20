@@ -36,6 +36,7 @@ const COORDINATOR_PREFLIGHT_METHODS = new Set([
 
 const CURRENT_AUTHORITY_PREFLIGHT_METHODS = new Set([
   ...COORDINATOR_PREFLIGHT_METHODS,
+  'orchestration.verify',
   'orchestration.ask'
 ])
 
@@ -271,7 +272,8 @@ function currentCallerHandle(method: string, params: Record<string, unknown>): s
   if (
     method === 'orchestration.taskCreate' ||
     method === 'orchestration.taskList' ||
-    method === 'orchestration.taskUpdate'
+    method === 'orchestration.taskUpdate' ||
+    method === 'orchestration.verify'
   ) {
     return stringValue(params.callerTerminalHandle)
   }

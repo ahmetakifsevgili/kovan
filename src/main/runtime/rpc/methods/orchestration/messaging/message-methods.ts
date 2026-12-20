@@ -13,6 +13,14 @@ import {
   TaskListParams
 } from '../../../../../../shared/rpc-contract/orchestration/orchestration-params'
 import { TaskUpdateParams } from './task-update-params'
+import {
+  readTaskCriteria,
+  taskVerificationSummary,
+  type VerificationRow
+} from '../../../../orchestration/verification-gate/store'
+import { withVerificationEvidence } from '../../../../orchestration/verification-gate/completion'
+import { currentVerificationEvidence } from '../../../../orchestration/verification-gate/runner'
+import { getActiveDispatchForTask } from '../../../../orchestration/db/dispatch-context/task-dispatch-reconciliation'
 
 export const ORCHESTRATION_MESSAGE_METHODS = [
   ORCHESTRATION_REPLY_METHOD,
@@ -75,6 +83,7 @@ export const ORCHESTRATION_MESSAGE_METHODS = [
         : null
       const task = db.createTask({
         spec: params.spec,
+        doneCriteria: params.doneCriteria,
         taskTitle: params.taskTitle,
         displayName: params.displayName,
         deps,
@@ -115,10 +124,11 @@ export const ORCHESTRATION_MESSAGE_METHODS = [
       })
       const tasks = joined.map((row) => {
         const { assignee_handle, dispatch_id, ...base } = row
+        const verification = taskVerificationSummary(db.db, base.id)
         if (base.status === 'dispatched') {
-          return { ...base, assignee_handle, dispatch_id }
+          return { ...base, ...verification, assignee_handle, dispatch_id }
         }
-        return base
+        return { ...base, ...verification }
       })
       return {
         runId: run.id,
@@ -164,11 +174,33 @@ export const ORCHESTRATION_MESSAGE_METHODS = [
         recordMutationReceipt?.(receipt)
         return receipt
       }
-      const task = db.updateTaskStatus(params.id!, params.status!, params.result)
-      if (!task) {
-        throw new Error(`Task not found: ${params.id}`)
+      const update = (evidence?: VerificationRow) => {
+        const task = withVerificationEvidence(db.db, evidence, () =>
+          db.updateTaskStatus(params.id!, params.status!, params.result)
+        )
+        if (!task) {
+          throw new Error(`Task not found: ${params.id}`)
+        }
+        return { task }
       }
-      return { task }
+      const dispatch =
+        params.status === 'completed' ? getActiveDispatchForTask(db, params.id!) : undefined
+      if (!dispatch || !readTaskCriteria(db.db, dispatch.task_id)) {
+        return update()
+      }
+      return currentVerificationEvidence({ runtime, db, dispatch }).then((evidence) => {
+        // The Run or Dispatch may have changed hands while the tree was read.
+        if (
+          db.getRun(grant.run.id)?.consumer_generation !== grant.run.consumer_generation ||
+          getActiveDispatchForTask(db, params.id!)?.id !== dispatch.id
+        ) {
+          throw new OrchestrationError(
+            'lifecycle_conflict',
+            `Task ${params.id} changed while its evidence was checked. Inspect it and retry.`
+          )
+        }
+        return update(evidence)
+      })
     }
   })
 ]

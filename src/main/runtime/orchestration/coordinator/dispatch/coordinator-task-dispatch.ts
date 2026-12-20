@@ -1,6 +1,7 @@
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { TaskRow } from '../../db/orchestration-records'
 import { buildDispatchPreamble } from '../../workers/launch/worker-dispatch-preamble'
+import { readTaskCriteria } from '../../verification-gate/store'
 import {
   buildWindowsDispatchBriefPointerForTarget,
   shouldUseWindowsDispatchBriefPointer
@@ -108,6 +109,7 @@ export async function dispatchTaskToWorker(params: {
     dispatchId: dispatch.id,
     canDispatchSubWorkers: dispatch.depth < params.nestedWorkerMaxDepth,
     taskSpec: strippedSpec,
+    doneCriteria: readTaskCriteria(db.db, task.id),
     coordinatorHandle: params.coordinatorHandle,
     workerHandle: targetHandle,
     devMode,
