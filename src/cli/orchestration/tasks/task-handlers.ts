@@ -22,6 +22,8 @@ import { readInjectedAgentSessionId } from '../../../shared/agent-session/lifecy
 import { readCallerPaneKey } from '../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
 import { callOrchestrationMutation } from '../recovery/mutation-request'
 import { readTextOrFileFlag } from '../../arguments/command-body-input'
+import { readDoneCriteria } from './done-criteria-flags'
+import { verifyHandler } from './verification-handler'
 import {
   resolveCoordinatorTerminalHandle,
   runScopedSessionCaller
@@ -43,9 +45,11 @@ function isTaskStatusValue(value: string): value is (typeof TASK_STATUS_VALUES)[
 }
 
 export const ORCHESTRATION_TASK_HANDLERS: Record<string, CommandHandler> = {
+  'orchestration verify': verifyHandler,
   'orchestration task-create': async ({ flags, client, cwd, json }) => {
     // Validate flags before the caller lookup so a bad flag fails without any RPC.
     const params = {
+      doneCriteria: await readDoneCriteria(flags, cwd),
       spec: await readTextOrFileFlag(flags, cwd, 'spec', true),
       taskTitle: getOptionalStringFlag(flags, 'task-title'),
       displayName: getOptionalStringFlag(flags, 'display-name'),
@@ -110,6 +114,10 @@ export const ORCHESTRATION_TASK_HANDLERS: Record<string, CommandHandler> = {
           const lines = [`${head}${assignment}`, `  Spec: ${task.spec.replace(/\r?\n/g, '\n    ')}`]
           if (task.result != null) {
             lines.push(`  Result: ${task.result.replace(/\r?\n/g, '\n    ')}`)
+          }
+          if (task.doneCriteria) {
+            lines.push('  Done criteria:', ...task.doneCriteria.map((command) => `    ${command}`))
+            lines.push(`  Verification: ${task.verification?.status ?? 'not run'}`)
           }
           return escapeTerminalControlCharacters(lines.join('\n'))
         })

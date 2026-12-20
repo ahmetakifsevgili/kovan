@@ -5131,6 +5131,12 @@ const ORCHESTRATION_MARKDOWN = [
   "| Several independent workers at once                                       | `references/parallel-start.md`       |",
   "| Custom argv or terminal layout                                            | `references/low-level-topology.md`   |",
   "",
+  "## Task verification",
+  "",
+  "Set immutable done criteria when creating a Task with `task-create` or `worker-start --spec`. Use `--done-criteria <text>` or `--done-criteria-file <path|->` with one shell command per line. Paired-server starts with `--on` do not support criteria.",
+  "",
+  "Run `orca orchestration verify --dispatch-id <id>` from the assigned worker or the Run coordinator. If it returns `running`, call it again. Send `worker_done --outcome succeeded` after the current tree passes. If the third round fails, send `worker_done --outcome failed` with the last output. Use `task-list --full` to see the criteria and most recent verification status.",
+  "",
 ].join('\n')
 
 // oxfmt-ignore

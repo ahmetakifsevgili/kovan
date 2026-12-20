@@ -1,5 +1,6 @@
 import type { OrchestrationAgentView } from '../agent-view'
 import { sliceAtCodeUnitLimit } from '../../../shared/text/surrogate-safe-text-slice'
+import type { VerificationStatus } from '../../../shared/orchestration/done-criteria'
 
 export type TaskListResult = {
   tasks: {
@@ -14,6 +15,8 @@ export type TaskListResult = {
     deps?: string
     parent_id?: string | null
     result?: string | null
+    doneCriteria?: string[]
+    verification?: { status: VerificationStatus; dispatchId: string; round: number } | null
   }[]
   count: number
   runId?: string
@@ -57,7 +60,10 @@ export const TASK_LIST_VIEW: OrchestrationAgentView<TaskListResult, Record<strin
       deps: task.deps && task.deps !== '[]' ? task.deps : undefined,
       parentId: task.parent_id ?? undefined,
       dispatchId: task.dispatch_id ?? undefined,
-      assignee: task.assignee_handle ?? undefined
+      assignee: task.assignee_handle ?? undefined,
+      ...(task.doneCriteria
+        ? { doneCriteria: task.doneCriteria, verification: task.verification }
+        : {})
     })),
     runId: r.runId,
     legacyReadOnly: r.legacyReadOnly || undefined

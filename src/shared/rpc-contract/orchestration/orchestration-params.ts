@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { DoneCriteriaParams } from './done-criteria-params'
 import {
   OptionalBoolean,
   OptionalFiniteNumber,
@@ -121,6 +122,7 @@ export const ORCHESTRATION_PROGRESS_NOTE_MAX = 500
 export const TaskCreateParams = lazyZodSchema(() =>
   z.object({
     spec: requiredString('Missing --spec'),
+    doneCriteria: DoneCriteriaParams.optional(),
     taskTitle: OptionalString,
     displayName: OptionalString,
     deps: OptionalString,

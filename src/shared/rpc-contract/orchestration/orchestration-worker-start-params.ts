@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { DoneCriteriaParams } from './done-criteria-params'
 import { OptionalFiniteNumber, OptionalString, requiredString } from '../rpc-param-primitives'
 import {
   CrossStoreParentRefSchema,
@@ -20,6 +21,7 @@ export const WorkerStartParams = lazyZodSchema(() =>
     .object({
       task: OptionalString,
       spec: OptionalString,
+      doneCriteria: DoneCriteriaParams.optional(),
       taskTitle: OptionalString,
       deps: OptionalString,
       parent: OptionalString,
@@ -57,6 +59,15 @@ export const WorkerStartParams = lazyZodSchema(() =>
       chatLineage: z.literal(true).optional()
     })
     .superRefine((params, ctx) => {
+      if (params.doneCriteria && (params.task || params.on)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['doneCriteria'],
+          message: params.task
+            ? 'Done criteria belong to the existing Task. Set them when creating the Task.'
+            : 'Done criteria are unavailable with worker-start --on.'
+        })
+      }
       if (!params.task && !params.spec) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,

@@ -32,10 +32,21 @@ import { readTextOrFileFlag } from '../../arguments/command-body-input'
 import { resolveRecipientReference } from '../../tab-reference/copied-tab-reference'
 import { refuseAgentServerRoute } from '../identity/agent-server-route'
 import { readWorkerStartWakeNote } from './worker-start-wake-note'
+import { readDoneCriteria } from '../tasks/done-criteria-flags'
 
 export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler> = {
   'orchestration worker-start': async (ctx) => {
     const { flags, client, cwd, json } = ctx
+    const hasDoneCriteria = flags.has('done-criteria') || flags.has('done-criteria-file')
+    if (hasDoneCriteria && (flags.has('task') || flags.has('on'))) {
+      throw new RuntimeClientError(
+        'invalid_argument',
+        flags.has('task')
+          ? 'Done criteria belong to the existing Task. Set them when creating the Task.'
+          : 'Done criteria are unavailable with worker-start --on.'
+      )
+    }
+    const doneCriteria = await readDoneCriteria(flags, cwd)
     // Read first, while the starting turn still runs, so a later turn this start wakes is told where
     // it came from.
     const wakeNote = await readWorkerStartWakeNote(client)
@@ -74,6 +85,7 @@ export const ORCHESTRATION_WORKER_LAUNCH_HANDLER: Record<string, CommandHandler>
       : terminalFlag
     const params = {
       task,
+      ...(doneCriteria ? { doneCriteria } : {}),
       ...(spec ? { spec } : {}),
       ...(taskTitle ? { taskTitle } : {}),
       ...(deps ? { deps } : {}),

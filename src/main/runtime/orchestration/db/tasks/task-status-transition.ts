@@ -5,6 +5,7 @@ import { explicitTaskResult } from '../dispatch-context/dispatch-worker-result'
 import type { OrchestrationDb } from '../orchestration-db'
 import { remoteHoldOnTask } from '../remote-owned/remote-placements'
 import { retireNeverSentReservation } from '../remote-owned/remote-placement-hold'
+import { assertTaskVerification } from '../../verification-gate/completion'
 import {
   beginLifecycleWriteTransaction,
   commitLifecycleWriteTransaction,
@@ -39,6 +40,9 @@ export function updateTaskStatus(
          ORDER BY rowid DESC LIMIT 1`
       )
       .get(id) as { id: string } | undefined
+    if (status === 'completed' && task.status !== 'completed') {
+      assertTaskVerification(this.db, id, localActive?.id)
+    }
     if (status === 'failed' || status === 'blocked') {
       retireNeverSentReservation(this, id)
     }

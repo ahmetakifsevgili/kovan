@@ -14,6 +14,7 @@ import { ORCHESTRATION_GATE_METHODS } from './gates/gates'
 import { ORCHESTRATION_RESET_METHODS } from './runs/reset-methods'
 import { ORCHESTRATION_CALLER_METHODS } from './caller-show'
 import type { OrchestrationMethodAccessDeclaration } from './access/orchestration-method-access'
+import { VERIFY_METHOD } from '../../../orchestration/verification-gate/verify-method'
 
 // Every orchestration method reads the authority restored at startup.
 export const ORCHESTRATION_METHODS = requiringOrcadFeature('orchestration', [
@@ -30,5 +31,6 @@ export const ORCHESTRATION_METHODS = requiringOrcadFeature('orchestration', [
   ...ORCHESTRATION_ASK_METHODS,
   ...ORCHESTRATION_GATE_METHODS,
   ...ORCHESTRATION_RESET_METHODS,
-  ...ORCHESTRATION_CALLER_METHODS
+  ...ORCHESTRATION_CALLER_METHODS,
+  VERIFY_METHOD
 ] satisfies readonly { readonly orchestrationAccess: OrchestrationMethodAccessDeclaration }[])

@@ -1,6 +1,6 @@
 import type { DispatchContextRow, TaskRow, WorkerDispatchRow } from '../orchestration-records'
 import { OrchestrationError } from '../../orchestration-error'
-import { ensureMutationReceiptCapacity } from '../mutation-receipts/mutation-receipt-capacity'
+import { insertPendingMutationReceipt } from '../mutation-receipts/pending-mutation-receipt'
 import { ORCHESTRATION_CONTRACT_VERSION as CURRENT_CONTRACT_VERSION } from '../../../../../shared/orchestration/orchestration-runtime-capabilities'
 import { generateId } from '../generated-id'
 import type { OrchestrationDb } from '../orchestration-db'
@@ -29,6 +29,7 @@ export function createStartingWorkerDispatch(
   params: {
     taskId?: string
     taskSpec?: string
+    doneCriteria?: string[]
     /** The paired coordinator's ID for this Task: an existing one is reopened, else the new one takes it. */
     adoptTaskId?: string
     taskRunId?: string
@@ -99,16 +100,12 @@ export function createStartingWorkerDispatch(
           `Mutation ${receipt.requestId} already has a durable acceptance record.`
         )
       }
-      ensureMutationReceiptCapacity(this.db)
-      this.db
-        .prepare(
-          `INSERT INTO mutation_receipts (
-             caller_fingerprint, request_id, method, payload_hash, state
-           ) VALUES (?, ?, ?, ?, 'pending')`
-        )
-        .run(receipt.callerFingerprint, receipt.requestId, receipt.method, receipt.payloadHash)
+      insertPendingMutationReceipt(this.db, receipt)
     }
     const adopted = params.adoptTaskId ? this.getTask(params.adoptTaskId) : undefined
+    if (params.doneCriteria && (params.taskId || adopted)) {
+      throw new OrchestrationError('invalid_argument', 'Done criteria belong to the existing Task.')
+    }
     if (adopted && !params.retryOf) {
       reopenSettledAdoptedTask(this, adopted, params.taskRunId)
     }
@@ -120,6 +117,7 @@ export function createStartingWorkerDispatch(
           ? this.createTask({
               id: params.adoptTaskId,
               spec: params.taskSpec,
+              doneCriteria: params.doneCriteria,
               taskTitle: params.taskTitle,
               deps: params.taskDeps,
               parentId: params.taskParentId,

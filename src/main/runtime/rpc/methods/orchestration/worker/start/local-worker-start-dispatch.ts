@@ -116,6 +116,7 @@ export function createLocalWorkerStartDispatch(
     requiredCreatorDispatchId: helperCreator?.id,
     taskId: existingTask?.id,
     taskSpec: params.spec,
+    doneCriteria: params.doneCriteria,
     adoptTaskId: params.adoptTaskId,
     taskTitle: params.taskTitle,
     taskDeps,
