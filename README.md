@@ -15,8 +15,10 @@ Arılar bizim için sistematik şekilde bal toplar; biz kovanın başından proj
 
 ## Durum
 
-Erken aşama. Mimari ve yol haritası henüz yazılıyor.
+Erken aşama. Kovan'ın gövdesi [Orca](https://github.com/stablyai/orca) (MIT). İlk Kovan parçası test kapısı: bitti ölçütü geçmeyen iş tamamlanmış sayılmaz.
+
+Orca'nın değiştirilmemiş kaynağı `upstream/orca` dalında durur. Güncellemeler önce oraya, sonra buraya alınır.
 
 ## Lisans
 
-[MIT](LICENSE)
+[MIT](LICENSE). Orca'dan gelen kod Lovecast Inc. telif hakkıyla yine MIT altındadır.
