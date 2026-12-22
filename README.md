@@ -20,7 +20,7 @@ gerçekten bitip bitmediği ve onay bekleyen işlerin takibi. Kovan bu üçünü
 | Parça | Görev | Durum |
 |---|---|---|
 | [zeroshot-kit](https://github.com/ahmetakifsevgili/zeroshot-kit) | Ajan seçimi, test kapısı, inceleme ve konsey | Ayrı repo |
-| Masaüstü uygulaması | Ajanları ve görevleri tek ekranda yönetmek | [Orca](https://github.com/stablyai/orca) üzerine kuruluyor, kodu henüz bu repoda değil |
+| Masaüstü uygulaması | Ajanları ve görevleri tek ekranda yönetmek | [Orca](https://github.com/stablyai/orca) üzerine kuruluyor, ana dala henüz alınmadı: [#1](https://github.com/ahmetakifsevgili/kovan/pull/1), [#2](https://github.com/ahmetakifsevgili/kovan/pull/2) |
 
 ## Ne bana ait, ne dışarıdan?
 
