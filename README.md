@@ -24,6 +24,8 @@ Sen uyurken Kovan projelerine bakar, tek bir iş yapar ve sabaha tek mesaj bıra
 3. **İşi bulur ve yaptırır.** Önce senin isteklerine, sonra projelerdeki gerçek sorunlara bakar. `zeroshot-kit` işi yazar, test eder ve başka bir modele inceletir.
 4. **Sabah mesajını yazar.** Biten iş, en fazla üç soru ve öğrendikleri. Sonuç ayrı bir daldadır. Ana dala birleştirmez, uzağa göndermez.
 
+Disk ya da bellek azsa iş başlamaz, mesajda nedeni yazar. Testi geçemeyen kod `kovan-yarim/...` dalında, onaysız olarak saklanır.
+
 Kurulum: Node 22 ya da üstü yeter, bağımlılık yoktur. `kovan.config.ornek.json` dosyasını `kovan.config.json` olarak kopyalayıp yolları düzenle.
 
 ```

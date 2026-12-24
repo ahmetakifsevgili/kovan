@@ -18,5 +18,5 @@
     { "ad": "claude", "kota": "claude", "komut": "claude", "args": ["-p", "--safe-mode", "--no-session-persistence", "--strict-mcp-config", "--tools", ""] }
   ],
   "kotaKomutu": "C:/Users/ahmet/AppData/Local/Programs/CodexBar/quota-live.cmd",
-  "isci": { "zsRun": "D:/devhome/zeroshot-kit/bin/zs-run.mjs", "sureDk": 180 }
+  "isci": { "zsRun": "D:/devhome/zeroshot-kit/bin/zs-run.mjs", "sureDk": 180, "enAzDiskGB": 10, "enAzBellekGB": 4 }
 }

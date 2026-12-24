@@ -9,7 +9,10 @@ import { blokYaz, dersleriGuncelle, dersOku, istekEkle, istekleriOku } from '../
 import { jsonAyikla, kotaOku, modelKur } from '../lib/model.mjs';
 import { mesajlar, oturumlariTopla } from '../lib/oturum.mjs';
 import { acikNoktalar } from '../lib/sinyal.mjs';
-import { planDogrula, tur } from '../lib/tur.mjs';
+import { yerVarMi } from '../lib/kaynak.mjs';
+import { planDogrula, tur as gercekTur } from '../lib/tur.mjs';
+
+const tur = (ayar, secenek) => gercekTur(ayar, { yer: async () => null, ...secenek });
 
 async function duzen(t) {
   const kok = await mkdtemp(join(tmpdir(), 'kovan-test-'));
@@ -44,7 +47,7 @@ function sahteModel(planIs, sayac = { plan: 0, istemler: [] }) {
 }
 
 // zs-run'ın yaptığını taklit eder: ayrı çalışma klasörü açar, dosya değiştirir, koşu klasörünü stderr'e yazar.
-const sahteIsci = (kok, depo, kayit = {}) => async (komut, args) => {
+const sahteIsci = (kok, depo, kayit = {}, kod = 0) => async (komut, args) => {
   Object.assign(kayit, { args, girdi: JSON.parse(await readFile(args[args.indexOf('--input') + 1], 'utf8')) });
   const agac = join(kok, 'agaclar', 'run-1');
   await git(depo, 'worktree', 'add', '-q', '--detach', agac);
@@ -54,7 +57,7 @@ const sahteIsci = (kok, depo, kayit = {}) => async (komut, args) => {
   const kosu = join(kok, 'kit', 'runs', '20261224-020000');
   await mkdir(kosu, { recursive: true });
   await writeFile(join(kosu, 'decision.json'), '{"runId":"run-1"}');
-  return { kod: 0, cikti: '', hata: `codex-sol: seçildi\n${kosu}\n` };
+  return { kod, cikti: '', hata: `codex-sol: seçildi\n${kosu}\n${kod ? 'Flutter başlamadı\n' : ''}` };
 };
 
 test('gece turu: öğrenir, haritayı yazar, işi ayrı dala koyar, sonra susar', async (t) => {
@@ -104,6 +107,26 @@ test('işçi başarısızsa neden yazılır, dal açılmaz; kota yoksa iş ertel
   assert.match(bozuk.mesaj, /olmadı\. Test kapısı reddetti/);
   assert.equal(sayac.plan, 2);
   assert.equal((await git(depo, 'branch', '--list', 'kovan/*')).trim(), '');
+});
+
+test('testi geçemeyen kod ayrı bir yarım dalda saklanır', async (t) => {
+  const { kok, depo, ayar } = await duzen(t);
+  const { mesaj } = await tur(ayar, { sor: sahteModel(is()).sor, kos: sahteIsci(kok, depo, {}, 1) });
+  assert.match(mesaj, /yarım kaldı\. Flutter başlamadı/);
+  assert.match(mesaj, /bu haliyle birleştirme/);
+  const dal = /`(kovan-yarim\/[^`]+)`/.exec(mesaj)[1];
+  assert.match(await git(depo, 'log', '-1', '--format=%B', dal), /DOĞRULANMADI/);
+});
+
+test('disk ya da bellek azsa işçi çağrılmaz, iş ertelenir', async (t) => {
+  const { depo, ayar } = await duzen(t);
+  const proje = { yol: depo };
+  const bol = async () => 50;
+  assert.equal(await yerVarMi(ayar, proje, { disk: bol, bellek: bol }), null);
+  assert.match(await yerVarMi(ayar, proje, { disk: async () => 0, bellek: bol }), /Diskte yer az/);
+  assert.match(await yerVarMi(ayar, proje, { disk: bol, bellek: async () => 1 }), /Bellek az/);
+  const { mesaj } = await tur(ayar, { sor: sahteModel(is()).sor, yer: async () => 'Bellek az.', kos: () => assert.fail('işçi çağrıldı') });
+  assert.match(mesaj, /ertelendi\. Bellek az/);
 });
 
 test('bak komutu iş yaptırmaz ve ardından gelen gece turunu susturmaz', async (t) => {
