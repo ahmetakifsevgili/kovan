@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -138,6 +139,27 @@ test('bakılmamış üç dal varken yeni iş üretilmez', async (t) => {
   await writeFile(join(ayar.durum, 'durum.json'), JSON.stringify({ gecmis }));
   const sonuc = await tur(ayar, { sor: sahteModel(is()).sor, kos: () => assert.fail('işçi çağrıldı') });
   assert.match(sonuc.mesaj, /- üç: `üç`/);
+});
+
+test('yarıda kalan turun kilidi devralınır, süren turunkine dokunulmaz', async (t) => {
+  const { ayar } = await duzen(t);
+  await mkdir(ayar.durum);
+  const kilit = join(ayar.durum, 'kilit');
+  const { sor } = sahteModel(null);
+  await writeFile(kilit, String(process.pid));
+  await assert.rejects(tur(ayar, { sor }), /Başka bir tur çalışıyor/);
+  const olu = spawnSync(process.execPath, ['-e', '']).pid;
+  await writeFile(kilit, String(olu));
+  assert.equal((await tur(ayar, { sor })).sessiz, false);
+});
+
+test('aynı günün ikinci mesajı ilkini silmez', async (t) => {
+  const { ayar } = await duzen(t);
+  await tur(ayar, { sor: sahteModel(null).sor });
+  await istekEkle(ayar, 'başka bir şey');
+  await tur(ayar, { sor: sahteModel(null).sor });
+  const [ad] = await readdir(join(ayar.kasa, 'Kovan', 'Sabah'));
+  assert.match(await readFile(join(ayar.kasa, 'Kovan', 'Sabah', ad), 'utf8'), /---[\s\S]*Sunucuyu alalım mı/);
 });
 
 test('model hatası mesajda görünür ve aynı iz bir sonraki turda yeniden denenir', async (t) => {

@@ -27,7 +27,7 @@ Sen uyurken Kovan projelerine bakar, tek bir iş yapar ve sabaha tek mesaj bıra
 Kurulum: Node 22 ya da üstü yeter, bağımlılık yoktur. `kovan.config.ornek.json` dosyasını `kovan.config.json` olarak kopyalayıp yolları düzenle.
 
 ```
-node bin/kovan.mjs bak          # iş yaptırmadan dene
+node bin/kovan.mjs bak          # iş yaptırmadan dene, sabah mesajı yazmaz
 node bin/kovan.mjs gece         # tam tur
 node bin/kovan.mjs yaz "..."    # istek ya da cevap bırak
 node bin/kovan.mjs sabah        # bugünün mesajı
