@@ -325,6 +325,16 @@ test('işçi klasörlerindeki oturumlardan ders çıkmaz', async (t) => {
   assert.match(sonuc[0], /Orka\.worktrees/);
 });
 
+test('konsey isteminden ders çıkmaz, konseyden söz eden sahibin mesajı kalır', () => {
+  const satir = (content, timestamp) => JSON.stringify({ type: 'user', timestamp, message: { role: 'user', content } });
+  const yeni = '2026-12-24T10:00:00Z';
+  const sonra = Date.parse('2026-12-24T00:00:00Z');
+  const konsey = satir('Sen bağımsız konsey üyesisin.', '2026-12-23T10:00:00Z');
+  assert.equal(mesajlar(`${konsey}\n${satir('Kararını yaz.', yeni)}`, sonra).liste.length, 0);
+  assert.equal(mesajlar(satir('Aşağıda diğer konsey üyelerinin görüşleri var.', yeni), sonra).liste.length, 0);
+  assert.equal(mesajlar(satir('konsey üyelerine sormadan yap', yeni), sonra).liste.length, 1);
+});
+
 test('küçük parçalar', () => {
   assert.deepEqual(jsonAyikla('önce {"a":{"b":2}} sonra'), { a: { b: 2 } });
   assert.equal(acikNoktalar('## Açık noktalar\n\n- Canlı denenmedi.\n\n## Papercut\n- x'), '- Canlı denenmedi.');
