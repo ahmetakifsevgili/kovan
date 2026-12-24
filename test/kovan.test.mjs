@@ -9,6 +9,7 @@ import { blokYaz, dersleriGuncelle, dersOku, istekEkle, istekleriOku } from '../
 import { jsonAyikla, kotaOku, modelKur } from '../lib/model.mjs';
 import { mesajlar, oturumlariTopla } from '../lib/oturum.mjs';
 import { acikNoktalar } from '../lib/sinyal.mjs';
+import { asilNeden } from '../lib/is.mjs';
 import { yerVarMi } from '../lib/kaynak.mjs';
 import { planDogrula, tur as gercekTur } from '../lib/tur.mjs';
 
@@ -116,6 +117,32 @@ test('testi geçemeyen kod ayrı bir yarım dalda saklanır', async (t) => {
   assert.match(mesaj, /bu haliyle birleştirme/);
   const dal = /`(kovan-yarim\/[^`]+)`/.exec(mesaj)[1];
   assert.match(await git(depo, 'log', '-1', '--format=%B', dal), /DOĞRULANMADI/);
+});
+
+test('neden, son günlük satırından değil reddeden denetimden okunur; ileri giden denemenin kodu saklanır', async (t) => {
+  const { kok, depo, ayar } = await duzen(t);
+  const denetim = (node, verdict, message) => ({ execution: { node }, message: JSON.stringify({ diagnostic: { message }, signals: { verdict } }) });
+  const ilk = { runId: 'run-1', terminalResult: { context: { recorded: [{ message: 'kapanış hatası' }], verifiers: [denetim('setup', 'accepted', 'x'), denetim('tests', 'rejected', '[tests]\nDeğişken bulunamadı.\n')] } } };
+  const ikinci = { runId: 'run-2', terminalResult: { context: { recorded: [{ message: 'kota bitti' }], verifiers: [denetim('setup', 'accepted', 'x')] } } };
+  assert.equal(asilNeden([ilk, ikinci]), 'tests geçmedi: Değişken bulunamadı.');
+  assert.equal(asilNeden([ikinci]), 'kota bitti');
+  const kos = async () => {
+    let hata = '';
+    for (const kosu of [ilk, ikinci]) {
+      const agac = join(kok, 'agaclar', kosu.runId);
+      await git(depo, 'worktree', 'add', '-q', '--detach', agac);
+      await writeFile(join(agac, `${kosu.runId}.txt`), 'x');
+      const klasor = join(kok, 'kit', 'runs', kosu.runId);
+      await mkdir(klasor, { recursive: true });
+      await writeFile(join(klasor, 'decision.json'), JSON.stringify(kosu));
+      hata += `${klasor}\n`;
+    }
+    return { kod: 1, cikti: '', hata: `${hata}Öğrenme adayı kaydedilemedi: zaman aşımı\n` };
+  };
+  const { mesaj } = await tur(ayar, { sor: sahteModel(is()).sor, kos });
+  assert.match(mesaj, /yarım kaldı\. tests geçmedi: Değişken bulunamadı/);
+  const dal = /`(kovan-yarim\/[^`]+)`/.exec(mesaj)[1];
+  assert.equal((await git(depo, 'diff', '--name-only', `main...${dal}`)).trim(), 'run-1.txt');
 });
 
 test('disk ya da bellek azsa işçi çağrılmaz, iş ertelenir', async (t) => {
