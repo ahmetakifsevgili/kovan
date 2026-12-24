@@ -1,0 +1,22 @@
+{
+  "kasa": "D:/devhome/AgentHub",
+  "klasor": "Kovan",
+  "durum": "D:/devhome/kovan-durum",
+  "projeler": [
+    {
+      "ad": "Kadrom",
+      "yol": "D:/Kovan/kadrom",
+      "isaretler": [
+        { "tur": "son-satir", "dosya": "collectors/data/raw/_kalite/kapsam/kapsam.ndjson" },
+        { "tur": "esles", "dosya": "docs/VERI_KALITESI.md", "metin": "Açık:" }
+      ]
+    }
+  ],
+  "oturumlar": { "claude": "~/.claude/projects", "codex": "~/.codex/sessions" },
+  "dusunen": [
+    { "ad": "codex", "kota": "codex", "komut": "codex", "args": ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "-"] },
+    { "ad": "claude", "kota": "claude", "komut": "claude", "args": ["-p", "--no-session-persistence", "--strict-mcp-config", "--tools", ""] }
+  ],
+  "kotaKomutu": "C:/Users/ahmet/AppData/Local/Programs/CodexBar/quota-live.cmd",
+  "isci": { "zsRun": "D:/devhome/zeroshot-kit/bin/zs-run.mjs", "sureDk": 180 }
+}

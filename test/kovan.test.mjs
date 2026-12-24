@@ -1,0 +1,181 @@
+import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { benzer, git, sirGizle } from '../lib/ortak.mjs';
+import { blokYaz, dersleriGuncelle, dersOku, istekEkle, istekleriOku } from '../lib/kasa.mjs';
+import { jsonAyikla, kotaOku, modelKur } from '../lib/model.mjs';
+import { mesajlar, oturumlariTopla } from '../lib/oturum.mjs';
+import { acikNoktalar } from '../lib/sinyal.mjs';
+import { planDogrula, tur } from '../lib/tur.mjs';
+
+async function duzen(t) {
+  const kok = await mkdtemp(join(tmpdir(), 'kovan-test-'));
+  t.after(() => rm(kok, { recursive: true, force: true }));
+  const depo = join(kok, 'depo');
+  await mkdir(join(depo, 'docs'), { recursive: true });
+  await git(depo, 'init', '-q', '-b', 'main');
+  await git(depo, 'config', 'user.email', 'test@example.com');
+  await git(depo, 'config', 'user.name', 'Test');
+  await writeFile(join(depo, 'zs-kit.json'), '{"linkDirs":[".venv"]}');
+  await writeFile(join(depo, 'docs', 'kalite.md'), 'tamam\n| kaynak | Açık: kurum adı yanlış |\n');
+  await git(depo, 'add', '-A');
+  await git(depo, 'commit', '-qm', 'ilk');
+  const ayar = {
+    kasa: join(kok, 'kasa'), klasor: 'Kovan', durum: join(kok, 'durum'),
+    projeler: [{ ad: 'Kadrom', yol: depo, isaretler: [{ tur: 'esles', dosya: 'docs/kalite.md', metin: 'Açık:' }] }],
+    oturumlar: { claude: join(kok, 'oturum') }, dusunen: [], isci: { zsRun: join(kok, 'kit', 'bin', 'zs-run.mjs'), sureDk: 1 },
+  };
+  return { kok, depo, ayar };
+}
+
+const is = (ek = {}) => ({ proje: 'Kadrom', baslik: 'Kurum adını düzelt', neden: 'İlanlarda yanlış kurum görünüyor.', tarif: 'Kurumu başlıktan al.', kabul: 'Yeni test geçer.', risk: 'small', dersler: [], istek: null, ...ek });
+
+function sahteModel(planIs, sayac = { plan: 0, istemler: [] }) {
+  const sor = async (istem, dogrula) => {
+    sayac.istemler.push(istem);
+    if (istem.includes('"dersler":[{"ders"')) return { veri: dogrula({ dersler: [{ ders: 'Uzun altyapı anlatma, önce sonucu söyle.', proje: 'genel' }] }) };
+    sayac.plan += 1;
+    return { veri: dogrula({ harita: [{ proje: 'Kadrom', durum: 'Kurum adı sorunu açık.', siradaki: 'Kurum adını düzelt.' }], is: planIs, sorular: ['Sunucuyu alalım mı?'] }) };
+  };
+  return { sor, sayac };
+}
+
+// zs-run'ın yaptığını taklit eder: ayrı çalışma klasörü açar, dosya değiştirir, koşu klasörünü stderr'e yazar.
+const sahteIsci = (kok, depo, kayit = {}) => async (komut, args) => {
+  Object.assign(kayit, { args, girdi: JSON.parse(await readFile(args[args.indexOf('--input') + 1], 'utf8')) });
+  const agac = join(kok, 'agaclar', 'run-1');
+  await git(depo, 'worktree', 'add', '-q', '--detach', agac);
+  await writeFile(join(agac, 'yeni.txt'), 'x');
+  await mkdir(join(agac, '.venv'));
+  await writeFile(join(agac, '.venv', 'paket'), 'x');
+  const kosu = join(kok, 'kit', 'runs', '20261224-020000');
+  await mkdir(kosu, { recursive: true });
+  await writeFile(join(kosu, 'decision.json'), '{"runId":"run-1"}');
+  return { kod: 0, cikti: '', hata: `codex-sol: seçildi\n${kosu}\n` };
+};
+
+test('gece turu: öğrenir, haritayı yazar, işi ayrı dala koyar, sonra susar', async (t) => {
+  const { kok, depo, ayar } = await duzen(t);
+  await mkdir(join(kok, 'oturum'));
+  await writeFile(join(kok, 'oturum', 'a.jsonl'), JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), cwd: depo, message: { role: 'user', content: 'çok uzun anlatma' } }));
+  const { sor, sayac } = sahteModel(is());
+  const kayit = {};
+  const ilk = await tur(ayar, { sor, kos: sahteIsci(kok, depo, kayit) });
+  assert.match(ilk.mesaj, /Kadrom: Kurum adını düzelt\.\*\* İlanlarda yanlış kurum/);
+  assert.match(ilk.mesaj, /1 dosya değişti/);
+  assert.match(ilk.mesaj, /1\. Sunucuyu alalım mı\?/);
+  assert.match(ilk.mesaj, /önce sonucu söyle/);
+  assert.ok(kayit.args.includes('--worktree'));
+  assert.match(kayit.girdi.task, /Kabul ölçütü: Yeni test geçer/);
+  assert.match(sayac.istemler[1], /Açık: kurum adı yanlış/);
+  const dal = /`(kovan\/[^`]+)`/.exec(ilk.mesaj)[1];
+  assert.equal((await git(depo, 'diff', '--name-only', `main...${dal}`)).trim(), 'yeni.txt');
+  assert.equal((await git(depo, 'log', '--format=%s', 'main')).trim(), 'ilk');
+  assert.match(await readFile(join(ayar.kasa, 'Kovan', 'Şu an.md'), 'utf8'), /## Kadrom\nKurum adı sorunu açık\./);
+  const ikinci = await tur(ayar, { sor });
+  assert.equal(ikinci.sessiz, true);
+  assert.equal(sayac.plan, 1);
+});
+
+test('aynı iş ikinci kez yapılmaz, sahibin isteği ise yapılır ve kapanır', async (t) => {
+  const { kok, depo, ayar } = await duzen(t);
+  await mkdir(ayar.durum);
+  await writeFile(join(ayar.durum, 'durum.json'), JSON.stringify({ gecmis: [{ tarih: '2026-12-20', proje: 'Kadrom', baslik: 'Kurum adını düzelt', sonuc: 'olmadi' }] }));
+  const kos = sahteIsci(kok, depo);
+  assert.match((await tur(ayar, { sor: sahteModel(is()).sor, kos })).mesaj, /yeni bir iş çıkmadı/);
+  await istekEkle(ayar, 'kurum adını düzelt');
+  assert.match((await tur(ayar, { sor: sahteModel(is({ istek: 'kurum adını düzelt' })).sor, kos })).mesaj, /Dal: `kovan/);
+  assert.deepEqual(await istekleriOku(ayar), []);
+});
+
+test('işçi başarısızsa neden yazılır, dal açılmaz; kota yoksa iş ertelenir ve yeniden denenir', async (t) => {
+  const { depo, ayar } = await duzen(t);
+  const { sor, sayac } = sahteModel(is());
+  const kota = await tur(ayar, { sor, kos: async () => ({ kod: 3, cikti: '', hata: 'kota' }) });
+  assert.match(kota.mesaj, /ertelendi/);
+  const bozuk = await tur(ayar, { sor, kos: async () => ({ kod: 1, cikti: '', hata: 'x\nTest kapısı reddetti\n' }) });
+  assert.match(bozuk.mesaj, /olmadı\. Test kapısı reddetti/);
+  assert.equal(sayac.plan, 2);
+  assert.equal((await git(depo, 'branch', '--list', 'kovan/*')).trim(), '');
+});
+
+test('bak komutu iş yaptırmaz', async (t) => {
+  const { ayar } = await duzen(t);
+  const sonuc = await tur(ayar, { isVar: false, sor: sahteModel(is()).sor, kos: () => assert.fail('işçi çağrıldı') });
+  assert.match(sonuc.mesaj, /Sıradaki iş, Kadrom/);
+});
+
+test('model hatası mesajda görünür ve aynı iz bir sonraki turda yeniden denenir', async (t) => {
+  const { ayar } = await duzen(t);
+  const bozuk = await tur(ayar, { sor: async () => { throw new Error('kota bitti'); } });
+  assert.match(bozuk.mesaj, /Plan çıkarılamadı: kota bitti/);
+  assert.equal((await tur(ayar, { isVar: false, sor: sahteModel(null).sor })).sessiz, false);
+});
+
+test('ders: benzeri eklenmez, 30 gün kullanılmayan arşive gider, sahibin notu kalır', async (t) => {
+  const { ayar } = await duzen(t);
+  const dosya = join(ayar.kasa, 'Kovan', 'Dersler.md');
+  const gunler = (sayi) => new Date(Date.UTC(2026, 10, 1 + sayi, 12));
+  await dersleriGuncelle(ayar, [{ ders: 'Testleri pytest ile koş', proje: 'Kadrom' }, { ders: 'Cevabı kısa yaz', proje: 'genel' }], [], gunler(0));
+  await writeFile(dosya, `${await readFile(dosya, 'utf8')}\nBenim notum\n`);
+  const { eklenen } = await dersleriGuncelle(ayar, [{ ders: 'testleri pytest ile koş.', proje: 'Kadrom' }], [], gunler(20));
+  assert.equal(eklenen.length, 0);
+  await dersleriGuncelle(ayar, [], [], gunler(40));
+  const metin = await readFile(dosya, 'utf8');
+  assert.deepEqual(dersOku(metin).map(({ yazi }) => yazi), ['Testleri pytest ile koş']);
+  assert.match(metin, /Benim notum/);
+  assert.match(await readFile(join(ayar.kasa, 'Kovan', 'Dersler arşivi.md'), 'utf8'), /Cevabı kısa yaz/);
+});
+
+test('blok, dosyadaki elle yazılmış bölümü korur', () => {
+  const ilk = blokYaz('# Notlarım\nelle yazdım\n', 'A', 'Şu an');
+  const son = blokYaz(ilk, 'B', 'Şu an');
+  assert.match(son, /elle yazdım/);
+  assert.doesNotMatch(son, /\nA\n/);
+});
+
+test('oturum: Claude ve Codex biçimi okunur, araç çıktısı ve sır girmez', async (t) => {
+  const { kok, ayar } = await duzen(t);
+  const an = '2026-12-24T01:00:00Z';
+  const satirlar = [
+    { type: 'user', timestamp: an, cwd: 'D:/x', message: { role: 'user', content: 'anahtar sk-abcdefghijklmnopqrstuv' } },
+    { type: 'user', timestamp: an, message: { role: 'user', content: [{ type: 'tool_result', content: 'uzun çıktı' }] } },
+    { type: 'user', timestamp: an, message: { role: 'user', content: '<system-reminder>x</system-reminder>' } },
+    { type: 'response_item', timestamp: an, payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'codex sözü' }] } },
+    { type: 'user', timestamp: '2026-12-20T01:00:00Z', message: { role: 'user', content: 'eski' } },
+  ].map((kayit) => JSON.stringify(kayit)).join('\n');
+  assert.deepEqual(mesajlar(satirlar, Date.parse('2026-12-23')).liste.map(({ yazi }) => yazi), ['anahtar sk-abcdefghijklmnopqrstuv', 'codex sözü']);
+  await mkdir(join(kok, 'oturum'));
+  await writeFile(join(kok, 'oturum', 'a.jsonl'), satirlar);
+  await writeFile(join(kok, 'oturum', 'isci.jsonl'), `${JSON.stringify({ type: 'session_meta', timestamp: an, payload: { originator: 'codex_exec' } })}\n${satirlar}`);
+  const [metin, ...fazla] = await oturumlariTopla(ayar, Date.parse('2026-12-23'));
+  assert.equal(fazla.length, 0);
+  assert.match(metin, /\[gizlendi\]/);
+  assert.doesNotMatch(metin, /sk-abc/);
+});
+
+test('model: kotası dolu olan atlanır, bozuk cevapta sıradakine geçilir', async () => {
+  const kota = 'codex: 5h=0% | weekly=96% | reset=03:19 | status=SKIP | wreset=N/A\nclaude: 5h=5% | weekly=20% | reset=03:19 | status=OK | wreset=N/A\nagy: 5h=5% | weekly=20% | reset=N/A | status=OK';
+  assert.equal(kotaOku(kota).codex.durum, 'SKIP');
+  const cagri = [];
+  const kos = async (komut) => {
+    cagri.push(komut);
+    return { kod: 0, hata: '', cikti: komut === 'kota' ? kota : komut === 'claude' ? 'üzgünüm' : '```json\n{"a":1}\n```' };
+  };
+  const sor = modelKur({ kotaKomutu: 'kota', dusunen: ['codex', 'claude', 'agy'].map((ad) => ({ ad, kota: ad, komut: ad, args: [] })) }, { kos });
+  assert.deepEqual(await sor('x', (veri) => veri), { model: 'agy', veri: { a: 1 } });
+  assert.deepEqual(cagri, ['kota', 'claude', 'agy']);
+});
+
+test('küçük parçalar', () => {
+  assert.deepEqual(jsonAyikla('önce {"a":{"b":2}} sonra'), { a: { b: 2 } });
+  assert.equal(acikNoktalar('## Açık noktalar\n\n- Canlı denenmedi.\n\n## Papercut\n- x'), '- Canlı denenmedi.');
+  assert.equal(acikNoktalar('## Açık noktalar\n\n- Yok.\n'), '');
+  assert.ok(benzer('quota zaman aşımı üst sınırını kaldır', 'Kota zaman aşımı üst sınırını kaldır'));
+  assert.ok(!benzer('Kurum adını düzelt', 'Telefon bildirimi ekle'));
+  assert.match(sirGizle('api_key: abcdef123456'), /\[gizlendi\]/);
+  assert.throws(() => planDogrula({ harita: [], is: is({ proje: 'Başka' }) }, [{ ad: 'Kadrom' }]), /bilinmeyen/);
+  assert.doesNotMatch(planDogrula({ harita: [], is: is({ baslik: 'x" & del %A%' }) }, [{ ad: 'Kadrom' }]).is.baslik, /["&%]/);
+});
