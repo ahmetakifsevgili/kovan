@@ -194,6 +194,16 @@ test('tur iş sırasında kesilirse sahibin kararı durur ve iş yeniden seçili
   assert.match(mesaj, /Dal: `kovan\//);
 });
 
+test('bozuk durum dosyasında yedekten sürer; sonucu belirsiz işin klasörüne dokunmaz', async (t) => {
+  const { depo, ayar } = await duzen(t);
+  const kos = async () => ({ kod: 5, cikti: '', hata: '' });
+  assert.match((await tur(ayar, { sor: sahteModel(is()).sor, kos })).mesaj, /arkada sürüyor olabilir/);
+  assert.equal((await git(depo, 'branch', '--list', 'kovan*')).trim(), '');
+  await writeFile(join(ayar.durum, 'durum.json'), '');
+  const { mesaj } = await tur(ayar, { sor: sahteModel(is()).sor, kos: () => assert.fail('aynı iş yeniden çalıştı') });
+  assert.match(mesaj, /yedeğinden devam/);
+});
+
 test('bakılmamış üç dal varken yeni iş üretilmez', async (t) => {
   const { depo, ayar } = await duzen(t);
   await mkdir(ayar.durum);
