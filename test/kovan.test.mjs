@@ -178,6 +178,22 @@ test('sahibin cevabı karar olarak saklanır ve istek listesinden düşer', asyn
   assert.doesNotMatch(istemler[1], /uydurma/);
 });
 
+test('tur iş sırasında kesilirse sahibin kararı durur ve iş yeniden seçilir', async (t) => {
+  const { kok, depo, ayar } = await duzen(t);
+  await istekEkle(ayar, 'evet, sunucuyu alalım');
+  const plan = { harita: [], is: is(), sorular: [], cevaplar: ['evet, sunucuyu alalım'] };
+  const sor = async (istem, dogrula) => ({ model: 'sahte', veri: dogrula(structuredClone(plan)) });
+  let kopya;
+  const durumYolu = join(ayar.durum, 'durum.json');
+  // İşçi çalışırken diskte ne varsa, o anda elektrik kesilse geriye o kalır.
+  await tur(ayar, { sor, kos: async () => { kopya = await readFile(durumYolu, 'utf8'); return { kod: 1, cikti: '', hata: 'x' }; } });
+  assert.equal(JSON.parse(kopya).kararlar[0].karar, 'evet, sunucuyu alalım');
+  await writeFile(durumYolu, kopya);
+  const { mesaj } = await tur(ayar, { sor, kos: sahteIsci(kok, depo) });
+  assert.match(mesaj, /işi sürerken kesilmiş/);
+  assert.match(mesaj, /Dal: `kovan\//);
+});
+
 test('bakılmamış üç dal varken yeni iş üretilmez', async (t) => {
   const { depo, ayar } = await duzen(t);
   await mkdir(ayar.durum);
