@@ -74,9 +74,13 @@ test('gece turu: öğrenir, haritayı yazar, işi ayrı dala koyar, sonra susar'
   assert.equal((await git(depo, 'diff', '--name-only', `main...${dal}`)).trim(), 'yeni.txt');
   assert.equal((await git(depo, 'log', '--format=%s', 'main')).trim(), 'ilk');
   assert.match(await readFile(join(ayar.kasa, 'Kovan', 'Şu an.md'), 'utf8'), /## Kadrom\nKurum adı sorunu açık\./);
+  // İş yapıldıysa sırada başkası olabilir: bir kez daha bakılır, yeni iş çıkmazsa susulur.
   const ikinci = await tur(ayar, { sor });
-  assert.equal(ikinci.sessiz, true);
-  assert.equal(sayac.plan, 1);
+  assert.match(ikinci.mesaj, /Yapmaya değer yeni bir iş çıkmadı/);
+  assert.match(ikinci.mesaj, /Bakmanı bekleyen dallar/);
+  assert.doesNotMatch(ikinci.mesaj, /Sunucuyu alalım mı/);
+  assert.equal((await tur(ayar, { sor })).sessiz, true);
+  assert.equal(sayac.plan, 2);
 });
 
 test('aynı iş ikinci kez yapılmaz, sahibin isteği ise yapılır ve kapanır', async (t) => {
@@ -84,7 +88,7 @@ test('aynı iş ikinci kez yapılmaz, sahibin isteği ise yapılır ve kapanır'
   await mkdir(ayar.durum);
   await writeFile(join(ayar.durum, 'durum.json'), JSON.stringify({ gecmis: [{ tarih: '2026-12-20', proje: 'Kadrom', baslik: 'Kurum adını düzelt', sonuc: 'olmadi' }] }));
   const kos = sahteIsci(kok, depo);
-  assert.match((await tur(ayar, { sor: sahteModel(is()).sor, kos })).mesaj, /yeni bir iş çıkmadı/);
+  assert.match((await tur(ayar, { sor: sahteModel(is()).sor, kos })).mesaj, /yeni bir iş çıkmadı/i);
   await istekEkle(ayar, 'kurum adını düzelt');
   assert.match((await tur(ayar, { sor: sahteModel(is({ istek: 'kurum adını düzelt' })).sor, kos })).mesaj, /Dal: `kovan/);
   assert.deepEqual(await istekleriOku(ayar), []);
@@ -101,10 +105,39 @@ test('işçi başarısızsa neden yazılır, dal açılmaz; kota yoksa iş ertel
   assert.equal((await git(depo, 'branch', '--list', 'kovan/*')).trim(), '');
 });
 
-test('bak komutu iş yaptırmaz', async (t) => {
-  const { ayar } = await duzen(t);
+test('bak komutu iş yaptırmaz ve ardından gelen gece turunu susturmaz', async (t) => {
+  const { kok, depo, ayar } = await duzen(t);
   const sonuc = await tur(ayar, { isVar: false, sor: sahteModel(is()).sor, kos: () => assert.fail('işçi çağrıldı') });
   assert.match(sonuc.mesaj, /Sıradaki iş, Kadrom/);
+  assert.match((await tur(ayar, { sor: sahteModel(is()).sor, kos: sahteIsci(kok, depo) })).mesaj, /Dal: `kovan/);
+});
+
+test('sahibin cevabı karar olarak saklanır ve istek listesinden düşer', async (t) => {
+  const { ayar } = await duzen(t);
+  await istekEkle(ayar, '1. evet alalım');
+  const istemler = [];
+  const sor = async (istem, dogrula) => {
+    istemler.push(istem);
+    return { model: 'sahte', veri: dogrula({ harita: [], is: null, sorular: [], cevaplar: ['1. evet alalım', 'uydurma'] }) };
+  };
+  await tur(ayar, { sor });
+  assert.deepEqual(await istekleriOku(ayar), []);
+  await tur(ayar, { sor });
+  assert.match(istemler[1], /\d: 1\. evet alalım/);
+  assert.doesNotMatch(istemler[1], /uydurma/);
+});
+
+test('bakılmamış üç dal varken yeni iş üretilmez', async (t) => {
+  const { depo, ayar } = await duzen(t);
+  await mkdir(ayar.durum);
+  await git(depo, 'checkout', '-q', '-b', 'ayri');
+  await git(depo, 'commit', '-q', '--allow-empty', '-m', 'ayri');
+  const uc = (await git(depo, 'rev-parse', 'HEAD')).trim();
+  await git(depo, 'checkout', '-q', 'main');
+  const gecmis = ['bir', 'iki', 'üç'].map((baslik) => ({ tarih: '2026-12-20', proje: 'Kadrom', baslik, sonuc: 'hazir', dal: baslik, uc }));
+  await writeFile(join(ayar.durum, 'durum.json'), JSON.stringify({ gecmis }));
+  const sonuc = await tur(ayar, { sor: sahteModel(is()).sor, kos: () => assert.fail('işçi çağrıldı') });
+  assert.match(sonuc.mesaj, /- üç: `üç`/);
 });
 
 test('model hatası mesajda görünür ve aynı iz bir sonraki turda yeniden denenir', async (t) => {
@@ -165,7 +198,7 @@ test('model: kotası dolu olan atlanır, bozuk cevapta sıradakine geçilir', as
     return { kod: 0, hata: '', cikti: komut === 'kota' ? kota : komut === 'claude' ? 'üzgünüm' : '```json\n{"a":1}\n```' };
   };
   const sor = modelKur({ kotaKomutu: 'kota', dusunen: ['codex', 'claude', 'agy'].map((ad) => ({ ad, kota: ad, komut: ad, args: [] })) }, { kos });
-  assert.deepEqual(await sor('x', (veri) => veri), { model: 'agy', veri: { a: 1 } });
+  assert.deepEqual(await sor('x', (veri) => veri), { model: 'agy', atlanan: ['codex: kota SKIP', 'claude: Model JSON döndürmedi'], veri: { a: 1 } });
   assert.deepEqual(cagri, ['kota', 'claude', 'agy']);
 });
 
@@ -176,6 +209,7 @@ test('küçük parçalar', () => {
   assert.ok(benzer('quota zaman aşımı üst sınırını kaldır', 'Kota zaman aşımı üst sınırını kaldır'));
   assert.ok(!benzer('Kurum adını düzelt', 'Telefon bildirimi ekle'));
   assert.match(sirGizle('api_key: abcdef123456'), /\[gizlendi\]/);
+  assert.equal(sirGizle('yaz: ali.v@outlook.com ya da 0532 123 45 67, 2026-12-24'), 'yaz: [gizlendi] ya da [gizlendi], 2026-12-24');
   assert.throws(() => planDogrula({ harita: [], is: is({ proje: 'Başka' }) }, [{ ad: 'Kadrom' }]), /bilinmeyen/);
   assert.doesNotMatch(planDogrula({ harita: [], is: is({ baslik: 'x" & del %A%' }) }, [{ ad: 'Kadrom' }]).is.baslik, /["&%]/);
 });

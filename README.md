@@ -34,7 +34,7 @@ node bin/kovan.mjs sabah        # bugünün mesajı
 npm test
 ```
 
-Ders çıkarmak için oturum metinlerin, bilinen anahtar biçimleri gizlendikten sonra, ayardaki `dusunen` modeline gönderilir. Bunu istemezsen `oturumlar` alanını boş bırak.
+Ders çıkarmak için oturum metinlerin, bilinen anahtar biçimleri, e-posta ve telefonlar gizlendikten sonra, ayardaki `dusunen` modeline gönderilir. Bunu istemezsen `oturumlar` alanını boş bırak.
 
 ## Parçalar
 

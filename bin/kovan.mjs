@@ -31,6 +31,7 @@ async function ana() {
     console.log(await oku(yollar(ayar).sabah(gun()), 'Bugün için mesaj yok.'));
   } else {
     const sonuc = await tur(ayar, { isVar: komut === 'gece' });
+    for (const satir of sonuc.modeller ?? []) console.error(satir);
     console.log(sonuc.sessiz ? 'Yeni bir şey yok.' : sonuc.mesaj);
   }
   return 0;
