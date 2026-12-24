@@ -23,6 +23,7 @@ async function duzen(t) {
   await git(depo, 'init', '-q', '-b', 'main');
   await git(depo, 'config', 'user.email', 'test@example.com');
   await git(depo, 'config', 'user.name', 'Test');
+  await writeFile(join(depo, '.gitignore'), '.venv\n');
   await writeFile(join(depo, 'zs-kit.json'), '{"linkDirs":[".venv"]}');
   await writeFile(join(depo, 'docs', 'kalite.md'), 'tamam\n| kaynak | Açık: kurum adı yanlış |\n');
   await git(depo, 'add', '-A');
@@ -143,6 +144,18 @@ test('neden, son günlük satırından değil reddeden denetimden okunur; ileri 
   assert.match(mesaj, /yarım kaldı\. tests geçmedi: Değişken bulunamadı/);
   const dal = /`(kovan-yarim\/[^`]+)`/.exec(mesaj)[1];
   assert.equal((await git(depo, 'diff', '--name-only', `main...${dal}`)).trim(), 'run-1.txt');
+});
+
+test('işçi bağlı canlı klasöre yazarsa iş hazır sayılmaz', async (t) => {
+  const { kok, depo, ayar } = await duzen(t);
+  await mkdir(join(depo, '.venv', '__pycache__'), { recursive: true });
+  await writeFile(join(depo, '.venv', 'paket.py'), 'eski');
+  const isci = sahteIsci(kok, depo);
+  const { mesaj } = await tur(ayar, { sor: sahteModel(is()).sor, kos: async (...args) => {
+    await writeFile(join(depo, '.venv', 'paket.py'), 'bozuldu');
+    return isci(...args);
+  } });
+  assert.match(mesaj, /yarım kaldı\. İş sırasında canlı klasör değişti: \.venv/);
 });
 
 test('disk ya da bellek azsa işçi çağrılmaz, iş ertelenir', async (t) => {
@@ -298,6 +311,18 @@ test('model: kotası dolu olan atlanır, bozuk cevapta sıradakine geçilir', as
   const sor = modelKur({ kotaKomutu: 'kota', dusunen: ['codex', 'claude', 'agy'].map((ad) => ({ ad, kota: ad, komut: ad, args: [] })) }, { kos });
   assert.deepEqual(await sor('x', (veri) => veri), { model: 'agy', atlanan: ['codex: kota SKIP', 'claude: Model JSON döndürmedi'], veri: { a: 1 } });
   assert.deepEqual(cagri, ['kota', 'claude', 'agy']);
+});
+
+test('işçi klasörlerindeki oturumlardan ders çıkmaz', async (t) => {
+  const { kok, ayar } = await duzen(t);
+  await mkdir(join(kok, 'oturum'));
+  const satir = (cwd) => JSON.stringify({ type: 'user', timestamp: new Date().toISOString(), cwd, message: { role: 'user', content: 'alıntı 20 karakter olsun' } });
+  await writeFile(join(kok, 'oturum', 'a.jsonl'), satir('D:\\devhome\\agent-raw\\iş'));
+  await writeFile(join(kok, 'oturum', 'b.jsonl'), satir('D:/devhome/zeroshot/state-worktrees/1'));
+  await writeFile(join(kok, 'oturum', 'c.jsonl'), satir('D:/Orka.worktrees/demo'));
+  const sonuc = await oturumlariTopla({ ...ayar, oturumHaric: ['D:/devhome/agent-raw'] }, 0);
+  assert.equal(sonuc.length, 1);
+  assert.match(sonuc[0], /Orka\.worktrees/);
 });
 
 test('küçük parçalar', () => {

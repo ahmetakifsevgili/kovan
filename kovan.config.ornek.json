@@ -13,6 +13,7 @@
     }
   ],
   "oturumlar": { "claude": "~/.claude/projects", "codex": "~/.codex/sessions" },
+  "oturumHaric": ["D:/devhome/agent-raw"],
   "dusunen": [
     { "ad": "codex", "kota": "codex", "komut": "codex", "args": ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "--disable", "hooks", "-"] },
     { "ad": "claude", "kota": "claude", "komut": "claude", "args": ["-p", "--safe-mode", "--no-session-persistence", "--strict-mcp-config", "--tools", ""] }
