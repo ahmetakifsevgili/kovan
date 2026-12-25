@@ -342,6 +342,10 @@ test('küçük parçalar', () => {
   assert.ok(benzer('quota zaman aşımı üst sınırını kaldır', 'Kota zaman aşımı üst sınırını kaldır'));
   assert.ok(!benzer('Kurum adını düzelt', 'Telefon bildirimi ekle'));
   assert.match(sirGizle('api_key: abcdef123456'), /\[gizlendi\]/);
+  assert.equal(sirGizle('Authorization: Bearer abcDEF123456.xyz-789'), 'Authorization: Bearer [gizlendi]');
+  assert.equal(sirGizle('postgres://kadrom:gizli@localhost:5432/db'), 'postgres://[gizlendi]@localhost:5432/db');
+  assert.equal(sirGizle('TR33 0006 1005 1978 6457 8413 26 hesabı'), '[gizlendi] hesabı');
+  assert.equal(sirGizle('kimlik 10000000146, ilan 12345678901'), 'kimlik [gizlendi], ilan 12345678901');
   assert.equal(sirGizle('yaz: ali.v@outlook.com ya da 0532 123 45 67, 2026-12-24'), 'yaz: [gizlendi] ya da [gizlendi], 2026-12-24');
   assert.throws(() => planDogrula({ harita: [], is: is({ proje: 'Başka' }) }, [{ ad: 'Kadrom' }]), /bilinmeyen/);
   assert.doesNotMatch(planDogrula({ harita: [], is: is({ baslik: 'x" & del %A%' }) }, [{ ad: 'Kadrom' }]).is.baslik, /["&%]/);
