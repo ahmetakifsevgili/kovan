@@ -1,0 +1,11 @@
+{
+  "name": "kovan",
+  "version": "0.1.0",
+  "description": "Gece projelerinde çalışan, sabah tek mesaj getiren kişisel ajan düzeni",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "bin": { "kovan": "bin/kovan.mjs" },
+  "scripts": { "test": "node --test" }
+}

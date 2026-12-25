@@ -15,11 +15,35 @@ gerçekten bitip bitmediği ve onay bekleyen işlerin takibi. Kovan bu üçünü
 3. **Test kapısı çalışır.** Ölçütü geçmeyen görev tamamlanmış sayılmaz. Onaydan sonra dosyalar değişirse kanıt geçersiz olur.
 4. **Anlaşmazlık çözülür.** Hata tekrarlanırsa ya da testlerle inceleme çelişirse birden çok modelin görüşü alınır.
 
+## Gece turu
+
+Sen uyurken Kovan projelerine bakar, tek bir iş yapar ve sabaha tek mesaj bırakır:
+
+1. **Günden öğrenir.** Son oturumlardaki düzeltmelerini kısa derslere çevirir. 30 gün işe yaramayan ders arşive gider.
+2. **Haritayı yeniler.** Her projenin durumunu ortak Obsidian kasasındaki `Kovan/Şu an.md` sayfasına yazar. Elle yazdıkların korunur.
+3. **İşi bulur ve yaptırır.** Önce senin isteklerine, sonra projelerdeki gerçek sorunlara bakar. `zeroshot-kit` işi yazar, test eder ve başka bir modele inceletir.
+4. **Sabah mesajını yazar.** Biten iş, en fazla üç soru ve öğrendikleri. Sonuç ayrı bir daldadır. Ana dala birleştirmez, uzağa göndermez.
+
+Disk ya da bellek azsa iş başlamaz, mesajda nedeni yazar. Testi geçemeyen kod `kovan-yarim/...` dalında, onaysız olarak saklanır.
+
+Kurulum: Node 22 ya da üstü yeter, bağımlılık yoktur. `kovan.config.ornek.json` dosyasını `kovan.config.json` olarak kopyalayıp yolları düzenle.
+
+```
+node bin/kovan.mjs bak          # iş yaptırmadan dene, sabah mesajı yazmaz
+node bin/kovan.mjs gece         # tam tur
+node bin/kovan.mjs yaz "..."    # istek ya da cevap bırak
+node bin/kovan.mjs sabah        # bugünün mesajı
+npm test
+```
+
+Ders çıkarmak için oturum metinlerin, bilinen anahtar biçimleri, e-posta ve telefonlar gizlendikten sonra, ayardaki `dusunen` modeline gönderilir. Bunu istemezsen `oturumlar` alanını boş bırak.
+
 ## Parçalar
 
 | Parça | Görev | Durum |
 |---|---|---|
 | [zeroshot-kit](https://github.com/ahmetakifsevgili/zeroshot-kit) | Ajan seçimi, test kapısı, inceleme ve konsey | Ayrı repo |
+| Gece turu | Öğrenme, iş bulma, sabah mesajı | Bu repoda, ilk sürüm |
 | Masaüstü uygulaması | Ajanları ve görevleri tek ekranda yönetmek | [Orca](https://github.com/stablyai/orca) üzerine kuruluyor, ana dala henüz alınmadı: [#1](https://github.com/ahmetakifsevgili/kovan/pull/1), [#2](https://github.com/ahmetakifsevgili/kovan/pull/2) |
 
 ## Ne bana ait, ne dışarıdan?
