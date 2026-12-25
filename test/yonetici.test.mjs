@@ -351,3 +351,53 @@ test('gözlem: işçi başına deneme, başarı ve süre, son 24 saatin nedenler
   assert.equal(cevap.son24.sinir, 40);
   await new Promise((coz) => { panel.close(coz); panel.closeAllConnections(); });
 });
+
+test('kanıt: projenin kanıt komutu dosya bırakır, karta eklenir, panel yalnız anahtarla ve yalnız o işin klasöründen verir', async (t) => {
+  const kanit = `"${process.execPath}" -e "const fs=require('fs');const p=require('path');fs.writeFileSync(p.join(process.env.KOVAN_KANIT,'ekran.png'),Buffer.from([137,80,78,71]));fs.writeFileSync(p.join(process.env.KOVAN_KANIT,'rapor.txt'),'testler geçti');fs.writeFileSync(p.join(process.env.KOVAN_KANIT,'gizli.sh'),'x')"`;
+  const { ayar } = await duzen(t, { projeEk: { kanit } });
+  const y = yoneticiKur(ayar, { yer });
+  const is = await y.isEkle({ proje: 'Deneme', tarif: 'ozellik.txt dosyasına tamam yaz' });
+  await (await y.tik()).bitis;
+  const kart = (await y.kuyruk.kartlar()).find(({ tur }) => tur === 'birlestir');
+  assert.deepEqual(kart.veri.kanit, { sira: 1, dosyalar: ['ekran.png', 'rapor.txt'] });
+  assert.match(kart.metin, /Kanıt: 2 dosya/);
+
+  const panel = panelKur(ayar, y, 'gizli-anahtar');
+  await new Promise((coz) => panel.listen(0, '127.0.0.1', coz));
+  const adres = `http://127.0.0.1:${panel.address().port}`;
+  const al = (yol, anahtar = 'gizli-anahtar') => fetch(`${adres}${yol}`, { headers: anahtar ? { Authorization: `Bearer ${anahtar}` } : {} });
+  try {
+    assert.equal((await al(`/api/kanit/${is.id}/1/ekran.png`, null)).status, 401);
+    const resim = await al(`/api/kanit/${is.id}/1/ekran.png`);
+    assert.equal(resim.status, 200);
+    assert.equal(resim.headers.get('content-type'), 'image/png');
+    assert.equal((await al(`/api/kanit/${is.id}/1/rapor.txt`).then((cevap) => cevap.text())), 'testler geçti');
+    assert.equal((await al(`/api/kanit/${is.id}/1/gizli.sh`)).status, 404);
+    assert.equal((await al(`/api/kanit/is-olmayan-abc/1/ekran.png`)).status, 404);
+    assert.equal((await al(`/api/kanit/${is.id}/1/..%2F..%2Fsunucu.json`)).status, 404);
+    assert.match(resim.headers.get('content-security-policy'), /media-src 'self' blob:/);
+  } finally {
+    await new Promise((coz) => { panel.close(coz); panel.closeAllConnections(); });
+  }
+});
+
+test('birleştirmede ana dal değişip çakışırsa iş takılmaz, notla güncel ana dalın üzerinde yeniden yapılır', async (t) => {
+  const { depo, ayar, istemler } = await duzen(t);
+  const y = yoneticiKur(ayar, { yer });
+  const is = await y.isEkle({ proje: 'Deneme', tarif: 'ozellik.txt dosyasına tamam yaz' });
+  await (await y.tik()).bitis;
+  // İş beklerken sahip ana dalda aynı dosyayı başka içerikle kaydetti.
+  await writeFile(join(depo, 'ozellik.txt'), 'sahibin sürümü\n');
+  await git(depo, 'add', '-A');
+  await git(depo, 'commit', '-qm', 'sahip');
+  const kart = (await y.kuyruk.kartlar()).find(({ tur }) => tur === 'birlestir');
+  const kapanan = await y.kartCevapla(kart.id, 'birlestir');
+  assert.match(kapanan.cevap.sonuc, /çakıştı/);
+  const kayit = await y.kuyruk.is(is.id);
+  assert.equal(kayit.durum, 'bekliyor');
+  assert.equal(kayit.denemeler.at(-1).sonuc, 'cakisti');
+  assert.equal((await git(depo, 'status', '--porcelain')).trim(), '');
+  assert.equal((await git(depo, 'log', '-1', '--format=%s')).trim(), 'sahip');
+  await (await y.tik()).bitis;
+  assert.match((await istemler('codex')).at(-1).istem, /ana dalın üzerinde yeniden yap/);
+});

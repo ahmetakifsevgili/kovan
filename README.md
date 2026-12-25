@@ -36,7 +36,14 @@ Kovan açıkken Claude Code'u ya da Codex'i kendin açmazsın. İşi ver, gerisi
    sınırı dolunca yeni iş başlamaz, sana haber verir.
 7. **Ortak beyin.** Obsidian kasasında `AGENTS.md` yazma sözleşmesi, proje sayfalarında yenilenen durum
    bölgesi ve yalnız eklenen günlük, `Bağlam haritası.md`. avenoxbeyin kuruluysa `Last-Session.md` ve
-   `Threads.md` de işçinin bağlamına girer; kasada işle ilgili notlar aranıp eklenir.
+   `Threads.md` de işçinin bağlamına girer. Kasada avenoxbeyin 3 (`beyin.py`) varsa işle ilgili notlar onun
+   yerel indeksinden kaynaklı kayıtlar olarak gelir, birleşen her iş için de kasaya bir iş makbuzu yazılır
+   (`beyin.py recap` ile görünür). Yoksa Kovan kasada kendi düz aramasını yapar.
+8. **Kanıt.** Projede `"kanit"` komutu tanımlıysa (örneğin ekran görüntüsü alan bir Playwright betiği), test
+   geçtikten sonra çalışır ve `KOVAN_KANIT` klasörüne bıraktığı resim, video ya da raporlar birleştirme
+   kartında görünür. Arayüz işini karta bakıp onaylarsın (Ryan Carson'ın Untangle'daki video kanıtı gibi).
+9. **Çakışma.** Birleştir dediğinde ana dal o arada değişmiş ve dal çakışıyorsa iş takılmaz; Kovan işi
+   güncel ana dalın üzerinde yeniden yapar ve sana yeni bir kart açar. Ana dalda yarım bir birleştirme kalmaz.
 
 Telefon: en iyisi Tailscale'in HTTPS'i. Panel yalnız `127.0.0.1:7420` dinlesin, bilgisayarda bir kez
 `tailscale serve --bg 7420` çalıştır; panel `https://<bilgisayar>.<tailnet>.ts.net/` adresinde, yalnız senin
@@ -47,6 +54,13 @@ kısmını ekleyip bir kez aç. Panel anahtarsız hiçbir veri vermez. `0.0.0.0`
 Panelde dört sekme var: **Kararlar** (bekleyen kartlar), **İşler** (Antfarm gibi sütunlu pano: sırada,
 çalışıyor, kararında, bitti), **Gözlem** (Zoe'nin gözlem panosu gibi: son 24 saat deneme ve başarı,
 işçi başına başarı oranı ve süre, en sık olmama nedenleri) ve **Yeni iş** (yaz ya da mikrofona söyle).
+
+### Hermes ile (telefon uygulaması, Telegram, sesli komut)
+
+Hermes Agent kullanıyorsan Kovan'ı ona bağlayabilirsin: `skills/kovan` klasörünü `~/.hermes/skills/kovan`
+olarak kopyala, `~/.hermes/.env` dosyasına `KOVAN_ADRES` ve `KOVAN_ANAHTAR` (`kovan anahtar` çıktısı) yaz.
+Hermes iş verir, durumu söyler ve kartları senin açık sözünle cevaplar; kodu yine Kovan'ın Claude Code ve
+Codex işçileri yazar. Zamanlanmış kontrolde Hermes yalnız okur ve haber verir.
 
 | Komut | Ne yapar |
 |---|---|

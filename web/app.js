@@ -52,7 +52,27 @@ function kartCiz(kart) {
       } catch (hata) { hataGoster(hata.message); olay.target.disabled = false; }
     },
   }, secenek.ad));
-  return el('article', { sinif: 'kart' }, el('h2', {}, kart.baslik), el('pre', {}, kart.metin), notAlani, el('div', { sinif: 'dugmeler' }, dugmeler));
+  return el('article', { sinif: 'kart' }, el('h2', {}, kart.baslik), el('pre', {}, kart.metin), kanitCiz(kart), notAlani, el('div', { sinif: 'dugmeler' }, dugmeler));
+}
+
+// Kanıt: işçinin bıraktığı ekran görüntüsü, video ya da rapor. Anahtar başlıkla istenir, sayfaya blob olarak konur.
+function kanitCiz(kart) {
+  const kanit = kart.veri?.kanit;
+  if (!kanit?.dosyalar?.length || !kart.isId) return null;
+  const alan = el('div', { sinif: 'kanit' });
+  for (const ad of kanit.dosyalar) {
+    const kutu = el('figure', {}, el('figcaption', { sinif: 'soluk' }, ad));
+    alan.append(kutu);
+    fetch(`/api/kanit/${encodeURIComponent(kart.isId)}/${kanit.sira}/${encodeURIComponent(ad)}`, { headers: { Authorization: `Bearer ${anahtar}` } })
+      .then((cevap) => (cevap.ok ? cevap.blob() : Promise.reject(new Error(String(cevap.status)))))
+      .then(async (blob) => {
+        if (blob.type.startsWith('image/')) kutu.prepend(el('img', { src: URL.createObjectURL(blob), alt: ad }));
+        else if (blob.type.startsWith('video/')) kutu.prepend(el('video', { src: URL.createObjectURL(blob), controls: '', playsinline: '' }));
+        else kutu.prepend(el('pre', {}, (await blob.text()).slice(0, 4000)));
+      })
+      .catch(() => kutu.append(el('span', { sinif: 'soluk' }, ' (açılamadı)')));
+  }
+  return alan;
 }
 
 function ciz(veri) {
