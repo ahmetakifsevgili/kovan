@@ -31,6 +31,13 @@
   .satir { padding:10px 0; border-bottom:1px solid var(--cizgi); }
   .satir:last-child { border:0; }
   .soluk { color:var(--soluk); font-size:14px; }
+  .pano { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:6px; }
+  .sutun { flex:0 0 78%; max-width:300px; scroll-snap-align:start; }
+  .sutun h3 { font-size:14px; margin:0 0 8px; color:var(--soluk); }
+  .rakamlar { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .rakam { background:var(--kart); border:1px solid var(--cizgi); border-radius:12px; padding:10px; text-align:center; }
+  .rakam b { display:block; font-size:24px; }
+  .cubuk { height:8px; border-radius:4px; background:var(--bal); }
   .bos { text-align:center; color:var(--soluk); padding:40px 0; }
   #hata { background:var(--kotu); color:#fff; padding:10px 16px; display:none; }
   [hidden] { display:none !important; }
@@ -43,6 +50,7 @@
   <nav role="tablist">
     <button role="tab" data-sekme="kararlar" aria-selected="true">Kararlar <span id="kararSayi"></span></button>
     <button role="tab" data-sekme="isler" aria-selected="false">İşler</button>
+    <button role="tab" data-sekme="gozlem" aria-selected="false">Gözlem</button>
     <button role="tab" data-sekme="yeni" aria-selected="false">Yeni iş</button>
   </nav>
 </header>
@@ -57,11 +65,15 @@
   </section>
   <section id="kararlar"></section>
   <section id="isler" hidden></section>
+  <section id="gozlem" hidden></section>
   <section id="yeni" hidden>
     <form id="isFormu" class="kart">
       <h2>Kovan'a iş ver</h2>
       <select id="proje" required></select>
-      <textarea id="tarif" rows="4" placeholder="Ne yapılsın?" required></textarea>
+      <div style="position:relative">
+        <textarea id="tarif" rows="4" placeholder="Ne yapılsın? Yazabilir ya da mikrofona basıp söyleyebilirsin." required></textarea>
+        <button type="button" id="mikrofon" class="ikincil" aria-label="Sesle söyle" style="position:absolute;right:8px;bottom:18px;padding:6px 10px" hidden>🎤</button>
+      </div>
       <input id="kabul" placeholder="Bitti sayılması için ne olmalı? (isteğe bağlı)">
       <select id="risk"><option value="small">Küçük iş</option><option value="normal" selected>Normal</option><option value="critical">Riskli</option></select>
       <label class="soluk"><input type="checkbox" id="parcala" style="width:auto;margin:0 8px 0 0"> Büyük iş: önce küçük hikâyelere böl</label>

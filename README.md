@@ -38,9 +38,15 @@ Kovan açıkken Claude Code'u ya da Codex'i kendin açmazsın. İşi ver, gerisi
    bölgesi ve yalnız eklenen günlük, `Bağlam haritası.md`. avenoxbeyin kuruluysa `Last-Session.md` ve
    `Threads.md` de işçinin bağlamına girer; kasada işle ilgili notlar aranıp eklenir.
 
-Telefon: bilgisayarda Tailscale açıkken ayardaki `yonetici.dinle` listesine Tailscale adresini
-(100.x.y.z) ekle. `kovan basla` ekrana anahtarlı bir bağlantı yazar; telefonda bir kez aç, "Ana ekrana
-ekle" de. Panel anahtarsız hiçbir veri vermez. `0.0.0.0` ile her ağa açmak önerilmez.
+Telefon: en iyisi Tailscale'in HTTPS'i. Panel yalnız `127.0.0.1:7420` dinlesin, bilgisayarda bir kez
+`tailscale serve --bg 7420` çalıştır; panel `https://<bilgisayar>.<tailnet>.ts.net/` adresinde, yalnız senin
+cihazlarına açılır. HTTPS olunca telefonda "Ana ekrana ekle", çevrimdışı kabuk ve sesle iş verme de çalışır
+(tarayıcılar bunları düz http'de kapatır). Bağlantının sonuna `kovan anahtar` çıktısındaki `#anahtar=...`
+kısmını ekleyip bir kez aç. Panel anahtarsız hiçbir veri vermez. `0.0.0.0` ile her ağa açmak önerilmez.
+
+Panelde dört sekme var: **Kararlar** (bekleyen kartlar), **İşler** (Antfarm gibi sütunlu pano: sırada,
+çalışıyor, kararında, bitti), **Gözlem** (Zoe'nin gözlem panosu gibi: son 24 saat deneme ve başarı,
+işçi başına başarı oranı ve süre, en sık olmama nedenleri) ve **Yeni iş** (yaz ya da mikrofona söyle).
 
 | Komut | Ne yapar |
 |---|---|

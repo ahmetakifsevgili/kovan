@@ -41,8 +41,7 @@
     "geceSaati": "02:00",
     "ozerklik": { "dersOtomatik": true },
     "dinle": [
-      { "host": "127.0.0.1", "port": 7420 },
-      { "host": "100.x.y.z", "port": 7420 }
+      { "host": "127.0.0.1", "port": 7420 }
     ]
   },
   "oturumlar": { "claude": "~/.claude/projects", "codex": "~/.codex/sessions" },

@@ -267,12 +267,14 @@ test('servis: tek komutla açılır, ikinci kez açılmaz, işi kendi başına y
   const satirlar = [];
   const y = yoneticiKur(ayar, { yer });
   const servis = await servisBaslat(ayar, { log: (satir) => satirlar.push(satir), aralikMs: 50, yonetici: y });
-  t.after(() => servis.dur());
   assert.match(satirlar[0], /^Panel: http:\/\/127\.0\.0\.1:\d+\/#anahtar=/);
   await assert.rejects(servisBaslat(ayar, { log: () => {}, yonetici: y }), /zaten çalışıyor/);
   const is = await y.isEkle({ proje: 'Deneme', tarif: 'ozellik.txt dosyasına tamam yaz' });
   for (let bekle = 0; bekle < 100 && (await y.kuyruk.is(is.id)).durum !== 'karar'; bekle += 1) await new Promise((coz) => setTimeout(coz, 100));
   assert.equal((await y.kuyruk.is(is.id)).durum, 'karar');
+  // Klasör silinmeden önce servis kapanmalı; kapanış süren işleri bekler ve kilidi kaldırır.
+  await servis.dur();
+  assert.equal(await lstat(join(ayar.durum, 'servis.kilit')).catch(() => null), null);
 });
 
 test('büyük iş hikâyelere bölünür; her hikâye bir öncekinin birleşmesini bekler; proje sayfasının durum bölgesi yenilenir', async (t) => {
@@ -322,4 +324,30 @@ test('günlük deneme sınırı dolunca yeni iş başlamaz ve sahibe bir kez hab
   const bilgi = (await y.kuyruk.kartlar()).filter(({ tur }) => tur === 'bilgi');
   assert.equal(bilgi.length, 1);
   assert.match(bilgi[0].baslik, /iş sınırı doldu/);
+});
+
+test('gözlem: işçi başına deneme, başarı ve süre, son 24 saatin nedenleri; panelde anahtarla açılır', async (t) => {
+  const { gozlemOzeti } = await import('../lib/sunucu.mjs');
+  const simdi = new Date('2026-12-25T12:00:00Z');
+  const deneme = (isci, sonuc, neden, saatOnce, dk) => ({ isci, sonuc, neden, baslangic: new Date(+simdi - saatOnce * 3_600_000).toISOString(), bitis: new Date(+simdi - saatOnce * 3_600_000 + dk * 60_000).toISOString() });
+  const isler = [
+    { proje: 'A', durum: 'birlesti', denemeler: [deneme('codex', 'olmadi', 'Testler geçmedi: x', 2, 10), deneme('claude', 'gecti', '', 1, 20)] },
+    { proje: 'A', durum: 'bekliyor', denemeler: [deneme('codex', 'olmadi', 'Testler geçmedi: y', 30, 5)] },
+    { proje: 'B', durum: 'karar', denemeler: [deneme('codex', 'gecti', '', 3, 15)] },
+  ];
+  const g = gozlemOzeti(isler, { simdi, sinir: 40 });
+  assert.deepEqual(g.son24, { deneme: 3, gecti: 2, sinir: 40 });
+  assert.deepEqual(g.isciler[0], { ad: 'codex', deneme: 3, gecti: 1, oran: 33, ortSureDk: 10 });
+  assert.deepEqual(g.nedenler, [{ neden: 'Testler geçmedi', sayi: 1 }]);
+  assert.deepEqual(g.projeler, [{ proje: 'A', birlesti: 1, acik: 1 }, { proje: 'B', birlesti: 0, acik: 1 }]);
+
+  const { ayar } = await duzen(t);
+  const y = yoneticiKur(ayar, { yer });
+  const panel = panelKur(ayar, y, 'a');
+  await new Promise((coz) => panel.listen(0, '127.0.0.1', coz));
+  const adres = `http://127.0.0.1:${panel.address().port}/api/gozlem`;
+  assert.equal((await fetch(adres)).status, 401);
+  const cevap = await (await fetch(adres, { headers: { Authorization: 'Bearer a' } })).json();
+  assert.equal(cevap.son24.sinir, 40);
+  await new Promise((coz) => { panel.close(coz); panel.closeAllConnections(); });
 });

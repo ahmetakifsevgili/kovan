@@ -63,25 +63,67 @@ function ciz(veri) {
   if (veri.kapanan.length) {
     kararlar.append(el('h3', { sinif: 'soluk' }, 'Son kararların'), el('div', { sinif: 'kart' }, veri.kapanan.map((kart) => el('div', { sinif: 'satir' }, kart.baslik, el('div', { sinif: 'soluk' }, kart.cevap?.sonuc ?? '')))));
   }
-  const isler = $('#isler');
-  isler.replaceChildren(...(veri.isler.length ? [el('div', { sinif: 'kart' }, veri.isler.map((is) => el('div', { sinif: 'satir' },
+  // Antfarm panosu gibi: her durum bir sütun, telefonda yana kaydırılır.
+  const SUTUNLAR = [['Sırada', ['bekliyor']], ['Çalışıyor', ['calisiyor']], ['Kararında', ['karar', 'takildi']], ['Bitti', ['birlesti', 'reddedildi', 'iptal', 'parcalandi']]];
+  const isSatiri = (is) => el('div', { sinif: 'satir' },
     el('span', { sinif: `etiket ${is.durum}` }, DURUM_ADI[is.durum] ?? is.durum), el('strong', {}, `${is.proje}: `), is.baslik,
-    el('div', { sinif: 'soluk' }, [is.bekle && is.durum === 'bekliyor' ? 'önceki hikâyeyi bekliyor' : '', is.deneme ? `${is.deneme}. deneme` : '', is.erteleme || is.sonNeden].filter(Boolean).join(' · ')))))]
-    : [el('p', { sinif: 'bos' }, 'Henüz iş yok.')]));
+    el('div', { sinif: 'soluk' }, [is.bekle && is.durum === 'bekliyor' ? 'önceki hikâyeyi bekliyor' : '', is.deneme ? `${is.deneme}. deneme` : '', is.erteleme || is.sonNeden].filter(Boolean).join(' · ')));
+  $('#isler').replaceChildren(...(veri.isler.length ? [el('div', { sinif: 'pano' }, SUTUNLAR.map(([ad, durumlar]) => {
+    const ait = veri.isler.filter((is) => durumlar.includes(is.durum));
+    return el('div', { sinif: 'sutun' }, el('h3', {}, `${ad} (${ait.length})`), el('div', { sinif: 'kart' }, ait.length ? ait.map(isSatiri) : el('p', { sinif: 'soluk' }, 'Boş')));
+  }))] : [el('p', { sinif: 'bos' }, 'Henüz iş yok.')]));
   const proje = $('#proje');
   if (!proje.options.length) proje.replaceChildren(...veri.projeler.map((ad) => el('option', { value: ad }, ad)));
   $('#zaman').textContent = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 }
 
+function gozlemCiz(g) {
+  const rakam = (ad, deger) => el('div', { sinif: 'rakam' }, el('b', {}, deger), el('span', { sinif: 'soluk' }, ad));
+  const oran = g.son24.deneme ? Math.round((100 * g.son24.gecti) / g.son24.deneme) : 0;
+  $('#gozlem').replaceChildren(
+    el('div', { sinif: 'rakamlar' }, rakam('Son 24 saat deneme', `${g.son24.deneme}${g.son24.sinir ? `/${g.son24.sinir}` : ''}`), rakam('Geçen', g.son24.gecti), rakam('Başarı', `%${oran}`)),
+    el('h3', { sinif: 'soluk' }, 'İşçiler'),
+    el('div', { sinif: 'kart' }, g.isciler.length ? g.isciler.map((i) => el('div', { sinif: 'satir' }, el('strong', {}, i.ad),
+      ` · ${i.deneme} deneme · %${i.oran} geçti${i.ortSureDk !== null ? ` · ortalama ${i.ortSureDk} dk` : ''}`,
+      el('div', { sinif: 'cubuk', style: `width:${Math.max(4, i.oran)}%` }))) : el('p', { sinif: 'soluk' }, 'Henüz deneme yok.')),
+    el('h3', { sinif: 'soluk' }, 'Son 24 saatte en sık olmama nedenleri'),
+    el('div', { sinif: 'kart' }, g.nedenler.length ? g.nedenler.map((n) => el('div', { sinif: 'satir' }, `${n.sayi} × ${n.neden}`)) : el('p', { sinif: 'soluk' }, 'Yok.')),
+    el('h3', { sinif: 'soluk' }, 'Projeler'),
+    el('div', { sinif: 'kart' }, g.projeler.map((p) => el('div', { sinif: 'satir' }, el('strong', {}, p.proje), ` · ${p.acik} açık · ${p.birlesti} birleşti`))),
+  );
+}
+
 async function yenile() {
   if (!anahtar) return girisGoster();
-  try { ciz(await api('/api/durum')); hataGoster(''); } catch (hata) { hataGoster(`Kovan'a ulaşılamadı: ${hata.message}`); }
+  try {
+    ciz(await api('/api/durum'));
+    if (!$('#gozlem').hidden) gozlemCiz(await api('/api/gozlem'));
+    hataGoster('');
+  } catch (hata) { hataGoster(`Kovan'a ulaşılamadı: ${hata.message}`); }
+}
+
+// Sesle iş verme (Jarvis gibi): telefonun kendi konuşma tanıması, Türkçe. Ses Kovan'a gitmez, yalnız yazıya dönen metin gider.
+const Tanima = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (Tanima) {
+  const mikrofon = $('#mikrofon');
+  mikrofon.hidden = false;
+  mikrofon.addEventListener('click', () => {
+    const tanima = new Tanima();
+    tanima.lang = 'tr-TR';
+    tanima.interimResults = false;
+    mikrofon.textContent = '…';
+    tanima.onresult = (olay) => { const metin = olay.results[0][0].transcript; $('#tarif').value = `${$('#tarif').value} ${metin}`.trim(); };
+    tanima.onerror = (olay) => hataGoster(`Ses alınamadı: ${olay.error}`);
+    tanima.onend = () => { mikrofon.textContent = '🎤'; };
+    tanima.start();
+  });
 }
 
 for (const dugme of document.querySelectorAll('nav button')) {
   dugme.addEventListener('click', () => {
     for (const diger of document.querySelectorAll('nav button')) diger.setAttribute('aria-selected', String(diger === dugme));
-    for (const ad of ['kararlar', 'isler', 'yeni']) $(`#${ad}`).hidden = ad !== dugme.dataset.sekme;
+    for (const ad of ['kararlar', 'isler', 'gozlem', 'yeni']) $(`#${ad}`).hidden = ad !== dugme.dataset.sekme;
+    if (dugme.dataset.sekme === 'gozlem') yenile();
   });
 }
 $('#anahtarKaydet').addEventListener('click', () => {
