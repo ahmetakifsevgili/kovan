@@ -6,12 +6,45 @@
     {
       "ad": "Kadrom",
       "yol": "D:/Kovan/kadrom",
+      "test": "npm test",
+      "linkDirs": ["node_modules"],
+      "yazar": "codex",
       "isaretler": [
         { "tur": "son-satir", "dosya": "collectors/data/raw/_kalite/kapsam/kapsam.ndjson" },
         { "tur": "esles", "dosya": "docs/VERI_KALITESI.md", "metin": "Açık:" }
       ]
     }
   ],
+  "isciler": [
+    {
+      "ad": "codex", "aile": "openai", "roller": ["yazar", "inceleyen"], "komut": "codex",
+      "args": ["exec", "--sandbox", "workspace-write", "--skip-git-repo-check", "-"],
+      "inceleArgs": ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "--ephemeral", "-"]
+    },
+    {
+      "ad": "claude", "aile": "anthropic", "roller": ["yazar", "inceleyen"], "komut": "claude",
+      "args": ["-p", "--permission-mode", "acceptEdits", "--allowedTools", "Read,Edit,Write,Glob,Grep,Bash(npm test:*),Bash(npm run:*),Bash(git status:*),Bash(git diff:*)"],
+      "inceleArgs": ["-p", "--allowedTools", "Read,Glob,Grep"]
+    },
+    {
+      "ad": "agy", "aile": "google", "roller": ["yazar", "inceleyen"], "komut": "agy", "args": [], "etkin": false
+    }
+  ],
+  "yonetici": {
+    "aralikSn": 60,
+    "enFazlaParalel": 2,
+    "projeBasinaParalel": 1,
+    "enFazlaDeneme": 3,
+    "gunlukDenemeSiniri": 40,
+    "sureDk": 60,
+    "testSureDk": 15,
+    "geceSaati": "02:00",
+    "ozerklik": { "dersOtomatik": true },
+    "dinle": [
+      { "host": "127.0.0.1", "port": 7420 },
+      { "host": "100.x.y.z", "port": 7420 }
+    ]
+  },
   "oturumlar": { "claude": "~/.claude/projects", "codex": "~/.codex/sessions" },
   "oturumHaric": ["D:/devhome/agent-raw"],
   "dusunen": [

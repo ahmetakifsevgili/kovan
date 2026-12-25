@@ -15,6 +15,43 @@ gerçekten bitip bitmediği ve onay bekleyen işlerin takibi. Kovan bu üçünü
 3. **Test kapısı çalışır.** Ölçütü geçmeyen görev tamamlanmış sayılmaz. Onaydan sonra dosyalar değişirse kanıt geçersiz olur.
 4. **Anlaşmazlık çözülür.** Hata tekrarlanırsa ya da testlerle inceleme çelişirse birden çok modelin görüşü alınır.
 
+## Tek komutla Kovan
+
+```
+npm link            # bir kez: "kovan" komutu her yerden çalışır
+kovan basla         # yönetici sürekli çalışır, telefon paneli açılır
+```
+
+Kovan açıkken Claude Code'u ya da Codex'i kendin açmazsın. İşi ver, gerisini yönetici yapar:
+
+1. **İş sıraya girer.** `kovan is Kadrom "ilan listesinde şehir filtresi"` ya da telefondaki panelden.
+   Büyük işte `--parcala`: planlayıcı işi sırayla yapılacak küçük hikâyelere böler (Antfarm gibi).
+2. **Ayrı kopyada yazılır.** Her deneme kendi git çalışma kopyasında ve dalında. Canlı projeye dokunulmaz.
+3. **Bitti tanımı.** Projenin test komutu geçmeli, sonra yazandan farklı aileden bir model incelemeli.
+4. **Olmazsa aynı istemle tekrarlanmaz.** Neden, inceleme notları ve sahibin notu bir sonraki denemeye
+   eklenir, başka bir yazar seçilir (Zoe'nin Ralph döngüsü v2). Hak biterse kart olarak sana gelir.
+5. **Sana yalnız karar gelir.** Telefonda "Birleştir / Düzelt / Reddet". Ders eklemek gibi küçük
+   kararları, iki farklı model aynı fikirdeyse konsey kendisi verir.
+6. **Boşta token harcamaz.** Takip turu modelsizdir; model yalnız iş varken çalışır. Günlük deneme
+   sınırı dolunca yeni iş başlamaz, sana haber verir.
+7. **Ortak beyin.** Obsidian kasasında `AGENTS.md` yazma sözleşmesi, proje sayfalarında yenilenen durum
+   bölgesi ve yalnız eklenen günlük, `Bağlam haritası.md`. avenoxbeyin kuruluysa `Last-Session.md` ve
+   `Threads.md` de işçinin bağlamına girer; kasada işle ilgili notlar aranıp eklenir.
+
+Telefon: bilgisayarda Tailscale açıkken ayardaki `yonetici.dinle` listesine Tailscale adresini
+(100.x.y.z) ekle. `kovan basla` ekrana anahtarlı bir bağlantı yazar; telefonda bir kez aç, "Ana ekrana
+ekle" de. Panel anahtarsız hiçbir veri vermez. `0.0.0.0` ile her ağa açmak önerilmez.
+
+| Komut | Ne yapar |
+|---|---|
+| `kovan basla` | Yönetici + panel + gece turu |
+| `kovan is <proje> "..."` | İş ver (`--kabul`, `--risk`, `--parcala`) |
+| `kovan durum` | İşler ve bekleyen kararlar |
+| `kovan karar <kart> <seçim> [not]` | Kararı komut satırından ver |
+| `kovan tik` | Servis kapalıyken bir tur çalıştır |
+| `kovan beyin-kur` | AGENTS.md, CLAUDE.md ve proje sayfalarını kur |
+| `kovan temizle` | Yarım kalan çalışma kopyalarını bağlantılarını söküp kapat |
+
 ## Gece turu
 
 Sen uyurken Kovan projelerine bakar, tek bir iş yapar ve sabaha tek mesaj bırakır:
