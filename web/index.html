@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f1a10">
+<title>Kovan</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/ikon.svg">
+<style>
+  :root { --zemin:#f6f3ec; --kart:#fff; --yazi:#1f1a10; --soluk:#6b6455; --cizgi:#e4ddcc; --bal:#d89a17; --iyi:#2f7d4f; --kotu:#b3412e; }
+  @media (prefers-color-scheme: dark) { :root { --zemin:#15120c; --kart:#211c13; --yazi:#f3ecdc; --soluk:#a69c86; --cizgi:#3a3224; } }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--zemin); color:var(--yazi); padding-bottom:env(safe-area-inset-bottom); }
+  header { position:sticky; top:0; background:var(--zemin); border-bottom:1px solid var(--cizgi); padding:12px 16px 0; z-index:2; }
+  h1 { margin:0 0 8px; font-size:20px; display:flex; align-items:center; gap:8px; }
+  h1 small { font-weight:400; color:var(--soluk); font-size:13px; margin-left:auto; }
+  nav { display:flex; gap:4px; }
+  nav button { flex:1; border:0; background:none; color:var(--soluk); padding:10px 4px; font:inherit; border-bottom:3px solid transparent; }
+  nav button[aria-selected="true"] { color:var(--yazi); border-color:var(--bal); font-weight:600; }
+  main { padding:12px 16px 40px; max-width:720px; margin:0 auto; }
+  .kart { background:var(--kart); border:1px solid var(--cizgi); border-radius:14px; padding:14px; margin:0 0 12px; }
+  .kart h2 { font-size:16px; margin:0 0 6px; }
+  .kart pre { white-space:pre-wrap; font:inherit; color:var(--soluk); margin:0 0 10px; font-size:14px; }
+  .kanit { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:8px; margin:0 0 10px; }
+  .kanit figure { margin:0; } .kanit img, .kanit video { width:100%; border-radius:8px; border:1px solid var(--cizgi); }
+  .kanit figcaption { font-size:12px; }
+  .dugmeler { display:flex; flex-wrap:wrap; gap:8px; }
+  button.ana, button.ikincil { border-radius:10px; padding:10px 14px; font:inherit; border:1px solid var(--cizgi); background:var(--kart); color:var(--yazi); }
+  button.ana { background:var(--bal); border-color:var(--bal); color:#1f1a10; font-weight:600; }
+  textarea, input, select { width:100%; font:inherit; padding:10px; border-radius:10px; border:1px solid var(--cizgi); background:var(--kart); color:var(--yazi); margin:0 0 10px; }
+  .etiket { display:inline-block; font-size:12px; padding:2px 8px; border-radius:99px; background:var(--cizgi); color:var(--yazi); margin-right:6px; }
+  .etiket.karar { background:var(--bal); color:#1f1a10; } .etiket.birlesti { background:var(--iyi); color:#fff; } .etiket.takildi { background:var(--kotu); color:#fff; }
+  .satir { padding:10px 0; border-bottom:1px solid var(--cizgi); }
+  .satir:last-child { border:0; }
+  .soluk { color:var(--soluk); font-size:14px; }
+  .pano { display:flex; gap:10px; overflow-x:auto; scroll-snap-type:x mandatory; padding-bottom:6px; }
+  .sutun { flex:0 0 78%; max-width:300px; scroll-snap-align:start; }
+  .sutun h3 { font-size:14px; margin:0 0 8px; color:var(--soluk); }
+  .rakamlar { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .rakam { background:var(--kart); border:1px solid var(--cizgi); border-radius:12px; padding:10px; text-align:center; }
+  .rakam b { display:block; font-size:24px; }
+  .cubuk { height:8px; border-radius:4px; background:var(--bal); }
+  .bos { text-align:center; color:var(--soluk); padding:40px 0; }
+  #hata { background:var(--kotu); color:#fff; padding:10px 16px; display:none; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<div id="hata" role="alert"></div>
+<header>
+  <h1>🐝 Kovan <small id="zaman"></small></h1>
+  <nav role="tablist">
+    <button role="tab" data-sekme="kararlar" aria-selected="true">Kararlar <span id="kararSayi"></span></button>
+    <button role="tab" data-sekme="isler" aria-selected="false">İşler</button>
+    <button role="tab" data-sekme="gozlem" aria-selected="false">Gözlem</button>
+    <button role="tab" data-sekme="yeni" aria-selected="false">Yeni iş</button>
+  </nav>
+</header>
+<main>
+  <section id="giris" hidden>
+    <div class="kart">
+      <h2>Anahtarı gir</h2>
+      <p class="soluk">Bilgisayarda <code>kovan basla</code> çalışınca ekrana bir bağlantı yazar. O bağlantıyı bu telefonda bir kez aç ya da anahtarı buraya yapıştır.</p>
+      <input id="anahtarAlani" autocomplete="off" placeholder="anahtar">
+      <button class="ana" id="anahtarKaydet">Kaydet</button>
+    </div>
+  </section>
+  <section id="kararlar"></section>
+  <section id="isler" hidden></section>
+  <section id="gozlem" hidden></section>
+  <section id="yeni" hidden>
+    <form id="isFormu" class="kart">
+      <h2>Kovan'a iş ver</h2>
+      <select id="proje" required></select>
+      <div style="position:relative">
+        <textarea id="tarif" rows="4" placeholder="Ne yapılsın? Yazabilir ya da mikrofona basıp söyleyebilirsin." required></textarea>
+        <button type="button" id="mikrofon" class="ikincil" aria-label="Sesle söyle" style="position:absolute;right:8px;bottom:18px;padding:6px 10px" hidden>🎤</button>
+      </div>
+      <input id="kabul" placeholder="Bitti sayılması için ne olmalı? (isteğe bağlı)">
+      <select id="risk"><option value="small">Küçük iş</option><option value="normal" selected>Normal</option><option value="critical">Riskli</option></select>
+      <label class="soluk"><input type="checkbox" id="parcala" style="width:auto;margin:0 8px 0 0"> Büyük iş: önce küçük hikâyelere böl</label>
+      <p></p>
+      <button class="ana" type="submit">Sıraya al</button>
+    </form>
+  </section>
+</main>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

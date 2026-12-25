@@ -1,0 +1,9 @@
+{
+  "name": "Kovan",
+  "short_name": "Kovan",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#1f1a10",
+  "icons": [{ "src": "/ikon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
